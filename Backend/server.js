@@ -2,6 +2,7 @@ import http from "node:http";
 import { env } from "./config/env.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
+import { initRealtime } from "./realtime/index.js";
 
 async function startServer() {
   try {
@@ -13,6 +14,7 @@ async function startServer() {
 
   const app = createApp();
   const server = http.createServer(app);
+  initRealtime(server);
 
   server.listen(env.PORT, () => {
     console.log(`Server is listening on port ${env.PORT} (${env.NODE_ENV})`);

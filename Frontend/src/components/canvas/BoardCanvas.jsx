@@ -15,6 +15,8 @@ import GridLayer from "./GridLayer.jsx";
 import SelectionTransformer from "./SelectionTransformer.jsx";
 import TextEditor from "./TextEditor.jsx";
 import ShapeBody, { LinearShape } from "./ShapeBody.jsx";
+import CursorsLayer from "./CursorsLayer.jsx";
+import { sendCursor, hideCursor } from "../../realtime/boardSession.js";
 
 const ACCENT = "#3b6cf6";
 const SHAPE_TOOLS = new Set(["rectangle", "circle", "ellipse", "diamond", "sticky", "text"]);
@@ -192,9 +194,11 @@ export default function BoardCanvas() {
   };
 
   const handlePointerMove = () => {
+    const point = worldPointer();
+    if (point) sendCursor(point);
+
     const g = gesture.current;
     if (!g || pinch.current) return;
-    const point = worldPointer();
     const { snapToGrid, viewport: vp } = useUiStore.getState();
     const snapped = { x: snap(point.x, snapToGrid), y: snap(point.y, snapToGrid) };
 
@@ -376,7 +380,12 @@ export default function BoardCanvas() {
   const cursor = panning ? "grab" : (CURSORS[tool] ?? (editable ? "crosshair" : "default"));
 
   return (
-    <div ref={containerRef} className="absolute inset-0 touch-none select-none bg-canvas" style={{ cursor }}>
+    <div
+      ref={containerRef}
+      className="absolute inset-0 touch-none select-none bg-canvas"
+      style={{ cursor }}
+      onPointerLeave={hideCursor}
+    >
       {stageSize.width > 0 && (
         <Stage
           ref={stageRef}
@@ -425,6 +434,7 @@ export default function BoardCanvas() {
               </Group>
             )}
           </Layer>
+          <CursorsLayer scale={viewport.scale} />
         </Stage>
       )}
       <TextEditor />

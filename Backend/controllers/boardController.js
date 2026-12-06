@@ -5,6 +5,7 @@ import Element from "../models/element.js";
 import Invite from "../models/invite.js";
 import { applyOperations, loadBoardElements, opCache } from "../services/operationService.js";
 import { escapeRegex } from "../utils/strings.js";
+import { broadcastResults, boardDeleted, boardUpdated } from "../realtime/bridge.js";
 
 const LIST_LIMIT = 200;
 
@@ -119,6 +120,7 @@ export const renameBoard = async (req, res) => {
   const board = req.board;
   board.title = req.body.title;
   await board.save();
+  boardUpdated(board._id.toString(), { title: board.title });
 
   res.status(200).json({
     success: true,
@@ -139,6 +141,7 @@ export const deleteBoard = async (req, res) => {
   ]);
   await req.board.deleteOne();
   opCache.clearBoard(boardId.toString());
+  await boardDeleted(boardId.toString());
 
   res.status(200).json({ success: true, message: "Board deleted successfully" });
 };
@@ -151,6 +154,9 @@ export const applyBoardOperations = async (req, res) => {
     role: req.boardRole,
     ops: req.body.ops,
   });
+
+  // Clients connected to the board see changes made through the REST API too.
+  broadcastResults(req.board._id.toString(), results, { by: req.user.id });
 
   res.status(200).json({ success: true, results });
 };

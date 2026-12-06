@@ -6,6 +6,7 @@ import { env } from "../config/env.js";
 import { roleRank } from "../shared/permissions.js";
 import { INVITE_EXPIRY } from "../validation/board.js";
 import { AppError, notFound } from "../utils/AppError.js";
+import { updateMemberAccess } from "../realtime/bridge.js";
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -120,6 +121,7 @@ export const acceptInvite = async (req, res) => {
   } else if (existingRole !== "owner" && roleRank(invite.role) > roleRank(existingRole)) {
     await BoardMember.updateOne({ boardId: board._id, userId }, { $set: { role: invite.role } });
     role = invite.role;
+    await updateMemberAccess(board._id.toString(), userId, role);
   }
 
   if (existingRole !== "owner") {

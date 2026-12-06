@@ -102,7 +102,7 @@ export default function LandingPage() {
   const signedIn = status === "authenticated";
 
   useEffect(() => {
-    document.title = "Inkboard · Collaborative whiteboard";
+    document.title = "ourSpace · Collaborative whiteboard";
   }, []);
 
   return (
@@ -134,7 +134,7 @@ export default function LandingPage() {
               Sketch, plan and diagram together on one canvas.
             </h1>
             <p className="mt-5 max-w-lg text-lg text-zinc-600">
-              Inkboard is a shared whiteboard for teams. Draw freely, drop in templates, or describe a diagram and
+              ourSpace is a shared whiteboard for teams. Draw freely, drop in templates, or describe a diagram and
               get shapes you can actually edit.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -173,7 +173,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-xs text-zinc-500 sm:px-6">
-        <span>Inkboard</span>
+        <span>ourSpace</span>
         <span>Built with React, Node.js, Socket.IO and MongoDB</span>
       </footer>
     </div>

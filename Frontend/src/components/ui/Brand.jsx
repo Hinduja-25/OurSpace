@@ -22,7 +22,7 @@ export function Logo({ to = "/", className }) {
   return (
     <Link to={to} className={cn("inline-flex items-center gap-2 font-semibold text-zinc-900", className)}>
       <LogoMark />
-      <span className="text-[15px] tracking-tight">Inkboard</span>
+      <span className="text-[15px] tracking-tight">ourSpace</span>
     </Link>
   );
 }

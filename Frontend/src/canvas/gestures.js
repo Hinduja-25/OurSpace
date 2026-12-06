@@ -4,6 +4,7 @@ import { useUiStore } from "../stores/uiStore.js";
 import { previewUpdates, updateElements, selectIds } from "./commands.js";
 import { snap, normalizeRotation, expandGroups } from "./elementUtils.js";
 import { measureTextHeight } from "./textMeasure.js";
+import { sendMoves, finishMoves } from "../realtime/boardSession.js";
 
 // Dragging and transforming elements. During a gesture the store is updated
 // locally (so attached connectors follow) once per animation frame; the final
@@ -59,10 +60,14 @@ export const beginDrag = (id, additive = false) => {
   };
 };
 
+const asMoves = (positions) => positions.map(({ id, patch }) => ({ id, x: patch.x, y: patch.y }));
+
 export const moveDrag = (node) => {
   if (!drag) return;
-  pendingPreview = positionsFor(node).map(({ id, patch }) => ({ id, patch }));
+  const positions = positionsFor(node);
+  pendingPreview = positions.map(({ id, patch }) => ({ id, patch }));
   frame ??= requestAnimationFrame(flushPreview);
+  sendMoves(asMoves(positions)); // live preview for collaborators
 };
 
 export const endDrag = (node) => {
@@ -76,6 +81,7 @@ export const endDrag = (node) => {
   const start = drag.start;
   drag = null;
 
+  finishMoves(asMoves(positions));
   if (!positions[0]?.moved) return;
 
   updateElements(positions.map(({ id, patch }) => ({ id, patch, before: start[id] })));

@@ -1,24 +1,37 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronLeft, CloudOff, Eye, LoaderCircle, RefreshCw } from "lucide-react";
+import { Check, ChevronLeft, CloudOff, Eye, LoaderCircle, RefreshCw, Share2, Users } from "lucide-react";
 import { can } from "@shared/permissions.js";
 import { useBoardStore } from "../../stores/boardStore.js";
+import { useAuthStore } from "../../stores/authStore.js";
+import { usePresenceStore, uniqueCollaborators } from "../../stores/presenceStore.js";
 import { boardsApi } from "../../api/endpoints.js";
 import { errorMessage } from "../../api/client.js";
 import { toast } from "../../stores/toastStore.js";
-import { LogoMark } from "../ui/Brand.jsx";
+import { LogoMark, Avatar } from "../ui/Brand.jsx";
+import Button from "../ui/Button.jsx";
 import UserMenu from "../UserMenu.jsx";
+import ShareDialog from "./ShareDialog.jsx";
 
 const SAVE_STATES = {
   saved: { icon: Check, label: "Saved", className: "text-zinc-500" },
   saving: { icon: LoaderCircle, label: "Saving…", className: "text-zinc-500", spin: true },
   retrying: { icon: RefreshCw, label: "Couldn't save, retrying…", className: "text-amber-600", spin: true },
   offline: { icon: CloudOff, label: "Offline, changes will sync when you reconnect", className: "text-amber-600" },
+  connecting: { icon: LoaderCircle, label: "Connecting…", className: "text-zinc-500", spin: true },
+  reconnecting: { icon: CloudOff, label: "Connection lost, reconnecting…", className: "text-amber-600" },
 };
 
-function SaveStatus() {
+// Save state for editors; connection state for everyone.
+function SaveStatus({ canEdit }) {
   const saveState = useBoardStore((s) => s.saveState);
-  const { icon: Icon, label, className, spin } = SAVE_STATES[saveState] ?? SAVE_STATES.saved;
+  const connection = usePresenceStore((s) => s.connection);
+
+  // While disconnected, changes queue locally and are sent after reconnecting.
+  if (connection === "connected" && !canEdit) return null;
+  const key = connection === "connected" ? saveState : connection;
+
+  const { icon: Icon, label, className, spin } = SAVE_STATES[key] ?? SAVE_STATES.saved;
 
   return (
     <span className={`inline-flex items-center gap-1.5 text-xs ${className}`} role="status" aria-live="polite">
@@ -86,8 +99,46 @@ function BoardTitle() {
   );
 }
 
+const MAX_AVATARS = 4;
+
+// Everyone else currently on the board.
+function Collaborators({ onClick }) {
+  const selfId = useAuthStore((s) => s.user?.id);
+  const collaborators = usePresenceStore((s) => s.collaborators);
+  const others = uniqueCollaborators(collaborators, selfId);
+
+  if (others.length === 0) return null;
+
+  const shown = others.slice(0, MAX_AVATARS);
+  const extra = others.length - shown.length;
+  const names = others.map((c) => c.name).join(", ");
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center rounded-full p-0.5 hover:bg-zinc-100"
+      title={`Also here: ${names}`}
+      aria-label={`${others.length} other ${others.length === 1 ? "person" : "people"} on this board: ${names}`}
+    >
+      <span className="flex -space-x-2">
+        {shown.map((c) => (
+          <Avatar key={c.userId} user={{ id: c.userId, name: c.name }} size="h-7 w-7" className="ring-2 ring-white" />
+        ))}
+        {extra > 0 && (
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-zinc-200 text-xs font-medium text-zinc-700 ring-2 ring-white">
+            +{extra}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 export default function TopBar() {
   const canEdit = useBoardStore((s) => can(s.role, "editElements"));
+  const isOwner = useBoardStore((s) => can(s.role, "invite"));
+  const [shareOpen, setShareOpen] = useState(false);
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-2">
@@ -99,18 +150,31 @@ export default function TopBar() {
 
       <BoardTitle />
 
-      {canEdit ? (
-        <SaveStatus />
-      ) : (
+      {!canEdit && (
         <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
           <Eye className="h-3.5 w-3.5" aria-hidden />
           View only
         </span>
       )}
+      <SaveStatus canEdit={canEdit} />
 
       <div className="ml-auto flex items-center gap-2">
+        <Collaborators onClick={() => setShareOpen(true)} />
+        {isOwner ? (
+          <Button size="sm" variant="accent" onClick={() => setShareOpen(true)}>
+            <Share2 className="h-4 w-4" aria-hidden />
+            <span className="hidden sm:inline">Share</span>
+          </Button>
+        ) : (
+          <button type="button" className="icon-btn h-8 w-8" onClick={() => setShareOpen(true)} title="People on this board">
+            <Users className="h-4 w-4" aria-hidden />
+            <span className="sr-only">People on this board</span>
+          </button>
+        )}
         <UserMenu />
       </div>
+
+      <ShareDialog open={shareOpen} onClose={() => setShareOpen(false)} />
     </header>
   );
 }

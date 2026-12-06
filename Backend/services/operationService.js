@@ -26,6 +26,7 @@ const lastBoardTouch = new Map();
 const failure = (op, code, message, extra = {}) => ({
   opId: op?.opId,
   kind: op?.kind,
+  ...(typeof op?.elementId === "string" ? { elementId: op.elementId } : {}),
   ok: false,
   error: { code, message, ...extra.error },
   ...(extra.current !== undefined ? { current: extra.current } : {}),

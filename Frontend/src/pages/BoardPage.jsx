@@ -6,7 +6,8 @@ import { errorMessage, errorStatus } from "../api/client.js";
 import { useAuthStore } from "../stores/authStore.js";
 import { useBoardStore } from "../stores/boardStore.js";
 import { useUiStore } from "../stores/uiStore.js";
-import { startSession, endSession, hasUnsavedChanges, flushChanges } from "../canvas/commands.js";
+import { hasUnsavedChanges, flushChanges } from "../canvas/commands.js";
+import { openBoard } from "../realtime/boardSession.js";
 import BoardCanvas from "../components/canvas/BoardCanvas.jsx";
 import TopBar from "../components/workspace/TopBar.jsx";
 import Toolbar from "../components/workspace/Toolbar.jsx";
@@ -44,9 +45,11 @@ export default function BoardPage() {
   const editable = can(role, "editElements");
   useWorkspaceShortcuts({ enabled: status === "ready", editable });
 
-  // Load the board and start a sync session for it.
+  // Load the board, then connect for live collaboration. The live connection
+  // re-reads the board when it joins, so nothing changed in between is missed.
   useEffect(() => {
     let cancelled = false;
+    let closeBoard = null;
     setStatus("loading");
     useBoardStore.getState().reset();
     useUiStore.getState().reset();
@@ -56,7 +59,7 @@ export default function BoardPage() {
       .then((data) => {
         if (cancelled) return;
         useBoardStore.getState().load(data);
-        startSession({ boardId, userId });
+        closeBoard = openBoard({ boardId, userId });
         setStatus("ready");
       })
       .catch((err) => {
@@ -67,13 +70,12 @@ export default function BoardPage() {
 
     return () => {
       cancelled = true;
-      endSession();
+      closeBoard?.();
       useBoardStore.getState().reset();
     };
   }, [boardId, userId]);
 
-  // Warn before leaving with unsaved changes; send them when the tab is hidden
-  // or the connection returns.
+  // Warn before leaving with unsaved changes; send them when the tab is hidden.
   useEffect(() => {
     const beforeUnload = (e) => {
       if (hasUnsavedChanges()) {
@@ -85,22 +87,19 @@ export default function BoardPage() {
     const onHidden = () => {
       if (document.visibilityState === "hidden") flushChanges();
     };
-    const onOnline = () => flushChanges();
 
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("online", onOnline);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("visibilitychange", onHidden);
-      window.removeEventListener("online", onOnline);
     };
   }, []);
 
   useEffect(() => {
-    document.title = board?.title ? `${board.title} · Inkboard` : "Inkboard";
+    document.title = board?.title ? `${board.title} · ourSpace` : "ourSpace";
     return () => {
-      document.title = "Inkboard";
+      document.title = "ourSpace";
     };
   }, [board?.title]);
 

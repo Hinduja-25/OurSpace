@@ -41,7 +41,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    document.title = "Log in · Inkboard";
+    document.title = "Log in · ourSpace";
   }, []);
 
   const submit = async (e) => {
@@ -122,7 +122,7 @@ export function SignupPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    document.title = "Sign up · Inkboard";
+    document.title = "Sign up · ourSpace";
   }, []);
 
   const submit = async (e) => {

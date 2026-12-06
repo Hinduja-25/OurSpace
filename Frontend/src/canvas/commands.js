@@ -41,6 +41,8 @@ const handleResults = (results, ops) => {
   let conflicts = 0;
   let failure = null;
 
+  let reload = false;
+
   for (const result of results) {
     if (result.ok) {
       if (result.element) store.confirmElement(result.element.id, result.element);
@@ -57,6 +59,10 @@ const handleResults = (results, ops) => {
       conflicts += 1;
     } else if (code === "NOT_FOUND") {
       if (op?.elementId) store.removeElements([op.elementId]);
+    } else if (code === "FORBIDDEN" || code === "EXISTS") {
+      // Edit access changed (a permission update explains it) or the server
+      // already has these elements: show what the server has.
+      reload = true;
     } else {
       failure = result.error?.message ?? "A change could not be saved";
     }
@@ -68,8 +74,9 @@ const handleResults = (results, ops) => {
 
   if (failure) {
     toast.error(`${failure}. Reloading the board.`);
-    resync();
   }
+
+  if (failure || reload) resync();
 };
 
 const handleFatal = (error) => {
@@ -86,19 +93,34 @@ const handleFatal = (error) => {
   resync();
 };
 
-export const startSession = ({ boardId, userId }) => {
+const restSend = (boardId) => (ops) => boardsApi.applyOperations(boardId, ops).then((data) => data.results);
+
+/**
+ * Starts the editing session for a board.
+ * `send(ops)` delivers operations and resolves to per-op results; it defaults
+ * to the REST endpoint. `paused` holds changes until resumeSync().
+ */
+export const startSession = ({ boardId, userId, send = restSend(boardId), paused = false, maxBatch }) => {
   const history = new History();
 
+  // A closed session may still be flushing; it must not touch the next board.
+  const active = (fn) => (...args) => {
+    if (session?.engine === engine) fn(...args);
+  };
+
   const engine = new SyncEngine({
-    send: (ops) => boardsApi.applyOperations(boardId, ops).then((data) => data.results),
+    send,
     versionOf: (id) => board().elements[id]?.version,
     toWire,
-    onResults: handleResults,
-    onFatal: handleFatal,
-    onStateChange: (state) => board().setSaveState(state),
+    onResults: active(handleResults),
+    onFatal: active(handleFatal),
+    onStateChange: active((state) => board().setSaveState(state)),
+    paused,
+    maxBatch,
   });
 
   session = { boardId, userId, history, engine };
+  board().setSaveState(engine.state);
   syncHistoryState();
 };
 
@@ -111,6 +133,21 @@ export const endSession = async () => {
 
 export const hasUnsavedChanges = () => Boolean(session?.engine.hasPending());
 export const flushChanges = () => session?.engine.flushNow();
+
+// Controls used by the real-time connection.
+export const pauseSync = () => session?.engine.pause();
+export const resumeSync = () => session?.engine.resume();
+export const pendingOverlay = (id) => session?.engine.pendingOverlay(id) ?? new Map();
+export const dropPending = (id) => session?.engine.dropPending(id);
+
+// After losing edit access: unsent changes can no longer be saved, and undo
+// would only produce more of them.
+export const discardLocalChanges = () => {
+  if (!session) return;
+  session.engine.discardPending();
+  session.history.clear();
+  syncHistoryState();
+};
 
 // Replaces local state with the server's (after an unrecoverable error or a
 // permission change).

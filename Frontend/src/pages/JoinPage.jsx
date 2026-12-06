@@ -18,7 +18,7 @@ export default function JoinPage() {
   const [joining, setJoining] = useState(false);
 
   useEffect(() => {
-    document.title = "Join board · Inkboard";
+    document.title = "Join board · ourSpace";
     invitesApi
       .preview(token)
       .then((data) => setInvite(data.invite))

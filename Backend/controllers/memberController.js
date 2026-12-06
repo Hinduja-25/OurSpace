@@ -2,6 +2,7 @@ import BoardMember from "../models/boardMember.js";
 import BoardVisit from "../models/boardVisit.js";
 import User from "../models/user.js";
 import { AppError, badRequest, forbidden, notFound } from "../utils/AppError.js";
+import { updateMemberAccess } from "../realtime/bridge.js";
 
 const serializeMember = (member, { showEmail, requesterId }) => ({
   userId: member.userId._id.toString(),
@@ -93,6 +94,9 @@ export const updateMemberRole = async (req, res) => {
     throw notFound("This user is not a collaborator on the board");
   }
 
+  // Connected sessions of that user switch role immediately.
+  await updateMemberAccess(req.board._id.toString(), userId, member.role);
+
   res.status(200).json({
     success: true,
     message: "Permission updated",
@@ -121,6 +125,7 @@ export const removeMember = async (req, res) => {
   }
 
   await BoardVisit.deleteOne({ boardId: req.board._id, userId });
+  await updateMemberAccess(req.board._id.toString(), userId, null);
 
   res.status(200).json({
     success: true,

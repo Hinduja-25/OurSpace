@@ -80,7 +80,7 @@ export default function DashboardPage() {
   }, [load]);
 
   useEffect(() => {
-    document.title = "Boards · Inkboard";
+    document.title = "Boards · ourSpace";
   }, []);
 
   const runConfirm = async () => {

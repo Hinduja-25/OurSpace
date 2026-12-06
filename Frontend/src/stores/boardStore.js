@@ -23,7 +23,8 @@ export const useBoardStore = create((set) => ({
   load: ({ board, role, elements }) => {
     const map = {};
     for (const el of elements) map[el.id] = el;
-    set({ ...initialState, board, role, elements: map, order: sortOrder(map) });
+    // The save state belongs to the sync engine, which outlives reloads.
+    set((state) => ({ ...initialState, saveState: state.saveState, board, role, elements: map, order: sortOrder(map) }));
   },
 
   reset: () => set(initialState),
@@ -82,10 +83,12 @@ export const useBoardStore = create((set) => ({
     }),
 
   // Records server-confirmed metadata without touching local attributes.
+  // Never moves back to an older version (a collaborator's newer change may
+  // already be shown).
   confirmElement: (id, { version, createdBy, updatedBy }) =>
     set((state) => {
       const current = state.elements[id];
-      if (!current) return state;
+      if (!current || (current.version ?? 0) > version) return state;
       return {
         elements: { ...state.elements, [id]: { ...current, version, createdBy, updatedBy } },
       };

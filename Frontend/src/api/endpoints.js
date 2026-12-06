@@ -19,7 +19,17 @@ export const boardsApi = {
   applyOperations: (id, ops) => data(api.post(`/boards/${id}/operations`, { ops })),
 };
 
+export const membersApi = {
+  list: (boardId) => data(api.get(`/boards/${boardId}/members`)),
+  add: (boardId, email, role) => data(api.post(`/boards/${boardId}/members`, { email, role })),
+  setRole: (boardId, userId, role) => data(api.patch(`/boards/${boardId}/members/${userId}`, { role })),
+  remove: (boardId, userId) => data(api.delete(`/boards/${boardId}/members/${userId}`)),
+};
+
 export const invitesApi = {
   preview: (token) => data(api.get(`/invites/${token}`)),
   accept: (token) => data(api.post(`/invites/${token}/accept`)),
+  list: (boardId) => data(api.get(`/boards/${boardId}/invites`)),
+  create: (boardId, role, expiresIn) => data(api.post(`/boards/${boardId}/invites`, { role, expiresIn })),
+  revoke: (boardId, inviteId) => data(api.delete(`/boards/${boardId}/invites/${inviteId}`)),
 };
