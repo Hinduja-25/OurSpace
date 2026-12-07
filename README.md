@@ -160,38 +160,4 @@ If the database is unreachable, the backend exits at startup with a clear messag
 | Frontend | `npm test` | Unit tests: sync engine, op queue, history, culling, long press, SVG export, AI client. |
 | root | `npm run build` / `npm start` | Install, build the frontend, then start the backend. For one-service deployment. |
 
-## Deployment
 
-The simplest setup is one web service. Express serves the API, Socket.IO and the built frontend from one origin, so cookies stay first-party and no CORS setup is needed.
-
-**Render** (Railway is the same idea):
-
-1. Create a **Web Service** from the repository. Leave the root directory empty.
-2. Build command: `npm run build`. Start command: `npm start`.
-3. Environment variables:
-   - `NODE_ENV=production`
-   - `MONGODB_URI`
-   - `JWT_SECRET`
-   - `CLIENT_URL=https://<your-service>.onrender.com`
-   - `GEMINI_API_KEY`
-4. In MongoDB Atlas, allow connections from the host. The network access list must include its outbound IPs, or `0.0.0.0/0` together with a strong database password.
-
-Notes:
-
-- The server trusts one reverse proxy in production, which suits Render, Railway and Nginx.
-- Socket.IO keeps presence and the duplicate-operation cache in memory, so run **one instance**. Scaling out needs `@socket.io/redis-adapter`, and those maps would move to Redis.
-- The Content-Security-Policy includes `upgrade-insecure-requests`, so serve production over HTTPS.
-- Health check: `GET /api/health`.
-
-## Testing
-
-See [docs/TESTING.md](docs/TESTING.md). In short:
-
-- `npm test` in each folder runs the unit tests without a database.
-- Set `MONGODB_URI_TEST` to also run the REST, Socket.IO and AI-route integration suites. AI routes use a mocked Gemini client.
-
-## Known limitations
-
-- One server instance, as explained in the deployment notes.
-- No version history beyond each user's undo stack.
-- Rotation is ignored for connector anchor points and for fit-to-screen bounds.
