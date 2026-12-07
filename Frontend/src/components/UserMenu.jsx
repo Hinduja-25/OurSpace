@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../stores/authStore.js";
 import Menu, { MenuItem } from "./ui/Menu.jsx";
@@ -23,9 +23,6 @@ export default function UserMenu() {
         <p className="truncate text-sm font-medium text-zinc-900">{user.name}</p>
         <p className="truncate text-xs text-zinc-500">{user.email}</p>
       </div>
-      <MenuItem icon={LayoutDashboard} onClick={() => navigate("/dashboard")}>
-        Dashboard
-      </MenuItem>
       <MenuItem
         icon={LogOut}
         onClick={async () => {

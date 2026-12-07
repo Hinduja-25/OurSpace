@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Copy, Link2, Trash2 } from "lucide-react";
+import { Check, Copy, Link2, Mail, Trash2 } from "lucide-react";
 import { can } from "@shared/permissions.js";
-import { membersApi, invitesApi } from "../../api/endpoints.js";
+import { NOTIFICATION_TYPES as T } from "@shared/notifications.js";
+import { accessRequestsApi, invitationsApi, membersApi, invitesApi } from "../../api/endpoints.js";
 import { errorMessage } from "../../api/client.js";
 import { useBoardStore } from "../../stores/boardStore.js";
 import { useAuthStore } from "../../stores/authStore.js";
 import { toast } from "../../stores/toastStore.js";
+import { useNotificationStore } from "../../stores/notificationStore.js";
 import { relativeTime } from "../../lib/format.js";
 import Modal from "../ui/Modal.jsx";
 import Button from "../ui/Button.jsx";
@@ -47,8 +49,8 @@ function Section({ title, children }) {
   );
 }
 
-// Owner: add a registered user by email.
-function AddPerson({ boardId, onAdded }) {
+// Owner: invite a registered user by email. They join after accepting.
+function AddPerson({ boardId, onInvited }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("editor");
   const [error, setError] = useState("");
@@ -60,12 +62,12 @@ function AddPerson({ boardId, onAdded }) {
     setLoading(true);
     setError("");
     try {
-      const { message } = await membersApi.add(boardId, email.trim(), role);
-      toast.success(message ?? "Collaborator added");
+      const { message } = await invitationsApi.send(boardId, email.trim(), role);
+      toast.success(message ?? "Invitation sent");
       setEmail("");
-      onAdded();
+      onInvited();
     } catch (err) {
-      setError(errorMessage(err, "Could not add this person"));
+      setError(errorMessage(err, "Could not invite this person"));
     } finally {
       setLoading(false);
     }
@@ -85,13 +87,15 @@ function AddPerson({ boardId, onAdded }) {
         />
         <RoleSelect label="Role for the new collaborator" value={role} onChange={setRole} />
         <Button type="submit" loading={loading}>
-          Add
+          Invite
         </Button>
       </div>
       {error ? (
         <p className="text-sm text-red-600">{error}</p>
       ) : (
-        <p className="text-xs text-zinc-500">They need an ourSpace account. Otherwise, send them an invitation link.</p>
+        <p className="text-xs text-zinc-500">
+          They get a notification to accept. They need an ourSpace account; otherwise, send them an invitation link.
+        </p>
       )}
     </form>
   );
@@ -233,6 +237,120 @@ function InviteLinks({ boardId }) {
   );
 }
 
+// Owner: invitations not yet answered, and requests to join.
+function PendingAccess({ boardId, version, onChanged }) {
+  const [invitations, setInvitations] = useState(null);
+  const [requests, setRequests] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [grantRoles, setGrantRoles] = useState({});
+
+  const load = useCallback(async () => {
+    try {
+      const [invited, asked] = await Promise.all([invitationsApi.list(boardId), accessRequestsApi.list(boardId)]);
+      setInvitations(invited.invitations);
+      setRequests(asked.requests);
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not load pending invitations"));
+      setInvitations([]);
+      setRequests([]);
+    }
+  }, [boardId]);
+
+  useEffect(() => {
+    load();
+  }, [load, version]);
+
+  const run = async (key, action, success) => {
+    setBusy(key);
+    try {
+      await action();
+      if (success) toast.success(success);
+      await load();
+      onChanged();
+    } catch (err) {
+      toast.error(errorMessage(err));
+      load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (invitations === null) return <Spinner label="Loading pending invitations" className="justify-start py-1" />;
+  if (invitations.length === 0 && requests.length === 0) return null;
+
+  return (
+    <Section title="Waiting for an answer">
+      <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
+        {requests.map((request) => {
+          const role = grantRoles[request.id] ?? request.role;
+          return (
+            <li key={request.id} className="space-y-2 px-3 py-2.5">
+              <div className="flex items-center gap-3">
+                <Avatar user={{ id: request.requester.id, name: request.requester.name }} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-zinc-900">{request.requester.name}</p>
+                  <p className="truncate text-xs text-zinc-500">
+                    Asked {relativeTime(request.createdAt)} to {request.role === "editor" ? "edit" : "view"}
+                  </p>
+                </div>
+              </div>
+              {request.message && <p className="rounded bg-zinc-50 px-2 py-1.5 text-sm text-zinc-700">"{request.message}"</p>}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <RoleSelect
+                  label={`Role for ${request.requester.name}`}
+                  value={role}
+                  onChange={(value) => setGrantRoles((roles) => ({ ...roles, [request.id]: value }))}
+                  className="h-8"
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={Boolean(busy)}
+                  loading={busy === `reject:${request.id}`}
+                  onClick={() => run(`reject:${request.id}`, () => accessRequestsApi.reject(request.id), "Request declined")}
+                >
+                  Reject
+                </Button>
+                <Button
+                  size="sm"
+                  variant="accent"
+                  disabled={Boolean(busy)}
+                  loading={busy === `approve:${request.id}`}
+                  onClick={() =>
+                    run(`approve:${request.id}`, () => accessRequestsApi.approve(request.id, role), `${request.requester.name} now has access`)
+                  }
+                >
+                  Approve
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+        {invitations.map((invitation) => (
+          <li key={invitation.id} className="flex items-center gap-3 px-3 py-2">
+            <Mail className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm text-zinc-800">{invitation.invitee.name ?? invitation.invitee.email}</p>
+              <p className="truncate text-xs text-zinc-500">
+                Invited {relativeTime(invitation.createdAt)} · {ROLE_LABELS[invitation.role]}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={Boolean(busy)}
+              loading={busy === `cancel:${invitation.id}`}
+              onClick={() => run(`cancel:${invitation.id}`, () => invitationsApi.cancel(boardId, invitation.id), "Invitation cancelled")}
+            >
+              Cancel
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
 function MemberRow({ member, isOwner, onRoleChange, onRemove }) {
   const [confirming, setConfirming] = useState(false);
   const manageable = isOwner && member.role !== "owner";
@@ -286,6 +404,7 @@ export default function ShareDialog({ open, onClose }) {
   const userId = useAuthStore((s) => s.user?.id);
   const [members, setMembers] = useState(null);
   const [leaving, setLeaving] = useState(false);
+  const [pendingVersion, setPendingVersion] = useState(0);
   const boardId = board?.id;
 
   const loadMembers = useCallback(async () => {
@@ -304,6 +423,19 @@ export default function ShareDialog({ open, onClose }) {
       loadMembers();
     }
   }, [open, loadMembers]);
+
+  // Someone answered an invitation, asked to join, or a request was decided
+  // elsewhere (e.g. from the bell): refresh the lists.
+  const lastEvent = useNotificationStore((s) => s.lastEvent);
+  useEffect(() => {
+    const n = lastEvent?.notification;
+    if (!open || !n || n.boardId !== boardId) return;
+    const relevant = [T.INVITATION_ACCEPTED, T.INVITATION_DECLINED, T.COLLABORATOR_JOINED, T.ACCESS_REQUESTED];
+    if (relevant.includes(n.type) || lastEvent.kind === "answered" || n.action) {
+      setPendingVersion((v) => v + 1);
+      loadMembers();
+    }
+  }, [lastEvent, open, boardId, loadMembers]);
 
   const changeRole = async (member, role) => {
     const previous = members;
@@ -344,9 +476,10 @@ export default function ShareDialog({ open, onClose }) {
       <div className="space-y-6">
         {isOwner && (
           <>
-            <Section title="Add people">
-              <AddPerson boardId={boardId} onAdded={loadMembers} />
+            <Section title="Invite people">
+              <AddPerson boardId={boardId} onInvited={() => setPendingVersion((v) => v + 1)} />
             </Section>
+            <PendingAccess boardId={boardId} version={pendingVersion} onChanged={loadMembers} />
             <Section title="Invitation links">
               <InviteLinks boardId={boardId} />
             </Section>

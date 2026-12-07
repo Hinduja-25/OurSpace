@@ -9,6 +9,7 @@ import authRoutes from "./routes/authRoutes.js";
 import boardRoutes from "./routes/boardRoutes.js";
 import inviteRoutes from "./routes/inviteRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
+import { accessRequestRoutes, invitationRoutes, notificationRoutes } from "./routes/notificationRoutes.js";
 import { originCheck } from "./middlewares/originCheck.js";
 import { apiLimiter } from "./middlewares/rateLimits.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
@@ -66,6 +67,9 @@ export const createApp = () => {
   app.use("/api/boards", boardRoutes);
   app.use("/api/invites", inviteRoutes);
   app.use("/api/ai", aiRoutes);
+  app.use("/api/notifications", notificationRoutes);
+  app.use("/api/invitations", invitationRoutes);
+  app.use("/api/access-requests", accessRequestRoutes);
 
   app.use("/api", notFoundHandler);
 

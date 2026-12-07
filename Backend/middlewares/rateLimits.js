@@ -40,6 +40,14 @@ export const inviteLimiter = limiter({
   message: "Too many invitation attempts. Please wait a few minutes.",
 });
 
+// Accepting, declining, approving and rejecting.
+export const answerLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  perUser: true,
+  message: "Too many requests. Please wait a few minutes.",
+});
+
 export const aiLimiter = limiter({
   windowMs: 60 * 1000,
   limit: 10,

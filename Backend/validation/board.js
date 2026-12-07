@@ -29,11 +29,6 @@ export const listBoardsQuery = z.object({
 
 const role = z.enum(MEMBER_ROLES, { error: "Role must be editor or viewer" });
 
-export const addMemberSchema = z.object({
-  email: z.string().trim().toLowerCase().max(254).email("Please provide a valid email"),
-  role,
-});
-
 export const updateMemberSchema = z.object({ role });
 
 export const memberParams = z.object({ id: objectId, userId: objectId });

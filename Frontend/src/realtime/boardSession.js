@@ -6,6 +6,7 @@ import { useAuthStore } from "../stores/authStore.js";
 import { usePresenceStore } from "../stores/presenceStore.js";
 import { toast } from "../stores/toastStore.js";
 import { throttle } from "../lib/throttle.js";
+import { socketUrl } from "./socketUrl.js";
 import { applyOverlay } from "../canvas/opQueue.js";
 import { discardAiPreview } from "../canvas/ai.js";
 import {
@@ -31,13 +32,6 @@ const MAX_OPS_PER_BATCH = 100;
 // Results that mean "try again later"; ops already applied are de-duplicated.
 const RETRY_CODES = new Set(["RATE_LIMITED", "NOT_JOINED", "SERVER_ERROR"]);
 const SESSION_CODES = new Set(["SESSION_EXPIRED", "INVALID_TOKEN", "UNAUTHORIZED"]);
-
-// Same origin by default (the Vite dev server proxies /socket.io). If the API
-// lives on another origin, connect there.
-const socketUrl = () => {
-  const apiUrl = import.meta.env.VITE_API_URL;
-  return apiUrl && /^https?:\/\//.test(apiUrl) ? new URL(apiUrl).origin : undefined;
-};
 
 const board = () => useBoardStore.getState();
 const presence = () => usePresenceStore.getState();

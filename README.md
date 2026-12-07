@@ -18,8 +18,12 @@ Everything on the canvas is an object you can select, restyle, move, resize, con
   - Field-level conflict handling: edits to different fields merge.
   - Offline edits queue up and replay after reconnecting, and are never applied twice.
 - **Sharing and roles**
-  - Every board is private. The owner invites people by email or with an expiring invitation link.
+  - Every board is private. The owner invites people by email (they accept or decline) or with an expiring invitation link. Anyone else can request access, which the owner approves or rejects.
   - Roles are owner, editor and viewer. The server enforces them on every request and socket event. Role changes take effect immediately, even mid-session.
+- **Notifications**
+  - A bell with an unread count, delivered live over Socket.IO to every open tab and stored in MongoDB for when you're offline.
+  - Invitations, answers, new collaborators, access requests and decisions, role changes, removals and deleted boards. Accept, decline, approve and reject right from the notification.
+  - Repeated events never pile up duplicates, and canvas edits never notify.
 - **Templates**: 10 editable templates. Flowchart, mind map, decision tree, system architecture, UML class, ERD, org chart, brainstorm, kanban and SWOT.
 - **AI assistant** (Google Gemini)
   - Create a diagram from a description.
@@ -89,9 +93,9 @@ Backend/
   config/                  env validation (zod), MongoDB connection
   controllers/ routes/     REST endpoints
   middlewares/             auth, board access, origin check, rate limits, validation, errors
-  models/                  User, Board, BoardMember, Element, Invite
-  realtime/                Socket.IO auth, board rooms, presence, rate limiting
-  services/                operations, conflicts, import, AI (Gemini client, prompts, schemas)
+  models/                  User, Board, BoardMember, Element, Invite, BoardInvitation, AccessRequest, Notification
+  realtime/                Socket.IO auth, board rooms, presence, rate limiting, per-user notification rooms
+  services/                operations, conflicts, import, memberships, notifications (events, inbox, delivery channels), AI
   shared/                  code used by both backend and frontend
   validation/              zod schemas
   tests/                   unit (no database) and integration (needs MONGODB_URI_TEST)
@@ -99,7 +103,7 @@ Frontend/
   src/pages/               landing, auth, dashboard, board, join
   src/components/          canvas, workspace, ai, dashboard, ui
   src/canvas/              commands, history, gestures, sync engine, culling, export, AI client
-  src/realtime/            Socket.IO session
+  src/realtime/            Socket.IO board session and notification feed
   src/stores/              Zustand stores
 docs/
   API.md                   REST and Socket.IO reference

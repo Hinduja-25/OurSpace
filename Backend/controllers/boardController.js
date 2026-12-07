@@ -3,6 +3,9 @@ import BoardMember from "../models/boardMember.js";
 import BoardVisit from "../models/boardVisit.js";
 import Element from "../models/element.js";
 import Invite from "../models/invite.js";
+import BoardInvitation from "../models/boardInvitation.js";
+import AccessRequest from "../models/accessRequest.js";
+import { prepareBoardDeleted } from "../services/notifications/boardEvents.js";
 import { applyOperations, loadBoardElements, opCache } from "../services/operationService.js";
 import { escapeRegex } from "../utils/strings.js";
 import { broadcastResults, boardDeleted, boardUpdated } from "../realtime/bridge.js";
@@ -133,15 +136,21 @@ export const renameBoard = async (req, res) => {
 export const deleteBoard = async (req, res) => {
   const boardId = req.board._id;
 
+  // Collaborators are collected before their memberships are deleted.
+  const notifyDeleted = await prepareBoardDeleted({ board: req.board, actor: req.user });
+
   await Promise.all([
     Element.deleteMany({ boardId }),
     BoardMember.deleteMany({ boardId }),
     Invite.deleteMany({ boardId }),
+    BoardInvitation.deleteMany({ boardId }),
+    AccessRequest.deleteMany({ boardId }),
     BoardVisit.deleteMany({ boardId }),
   ]);
   await req.board.deleteOne();
   opCache.clearBoard(boardId.toString());
   await boardDeleted(boardId.toString());
+  await notifyDeleted();
 
   res.status(200).json({ success: true, message: "Board deleted successfully" });
 };

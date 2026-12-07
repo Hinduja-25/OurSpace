@@ -1,8 +1,9 @@
 import BoardMember from "../models/boardMember.js";
 import BoardVisit from "../models/boardVisit.js";
 import User from "../models/user.js";
-import { AppError, badRequest, forbidden, notFound } from "../utils/AppError.js";
+import { badRequest, forbidden, notFound } from "../utils/AppError.js";
 import { updateMemberAccess } from "../realtime/bridge.js";
+import { memberRemoved, roleChanged } from "../services/notifications/boardEvents.js";
 
 const serializeMember = (member, { showEmail, requesterId }) => ({
   userId: member.userId._id.toString(),
@@ -42,65 +43,34 @@ export const listMembers = async (req, res) => {
   });
 };
 
-// POST /api/boards/:id/members { email, role } — owner invites a registered user.
-export const addMember = async (req, res) => {
-  const { email, role } = req.body;
-  const board = req.board;
-
-  const user = await User.findOne({ email }).select("name email").lean();
-
-  if (!user) {
-    throw notFound("No registered user has this email address");
-  }
-
-  if (user._id.toString() === board.ownerId.toString()) {
-    throw badRequest("The owner already has full access");
-  }
-
-  const existing = await BoardMember.findOne({ boardId: board._id, userId: user._id });
-
-  if (existing) {
-    throw new AppError(409, `${user.name} is already a collaborator`, "ALREADY_MEMBER");
-  }
-
-  const member = await BoardMember.create({
-    boardId: board._id,
-    userId: user._id,
-    role,
-    addedBy: req.user.id,
-  });
-
-  res.status(201).json({
-    success: true,
-    message: `${user.name} was added as ${role}`,
-    member: serializeMember(
-      { ...member.toObject(), userId: user },
-      { showEmail: true, requesterId: req.user.id }
-    ),
-  });
-};
-
 // PATCH /api/boards/:id/members/:userId { role } — owner changes a role.
+// People are notified (and coalesced, see roleChanged) only on a real change.
 export const updateMemberRole = async (req, res) => {
   const { userId } = req.valid.params;
+  const role = req.body.role;
 
-  const member = await BoardMember.findOneAndUpdate(
+  const previous = await BoardMember.findOneAndUpdate(
     { boardId: req.board._id, userId },
-    { $set: { role: req.body.role } },
-    { returnDocument: "after" }
+    { $set: { role } },
+    { returnDocument: "before" }
   ).populate("userId", "name email");
 
-  if (!member) {
+  if (!previous) {
     throw notFound("This user is not a collaborator on the board");
   }
 
-  // Connected sessions of that user switch role immediately.
-  await updateMemberAccess(req.board._id.toString(), userId, member.role);
+  const member = { ...previous.toObject(), role };
+
+  if (previous.role !== role) {
+    // Connected sessions of that user switch role immediately.
+    await updateMemberAccess(req.board._id.toString(), userId, role);
+    await roleChanged({ board: req.board, userId, previousRole: previous.role, role, actor: req.user });
+  }
 
   res.status(200).json({
     success: true,
     message: "Permission updated",
-    member: serializeMember(member.toObject(), { showEmail: true, requesterId: req.user.id }),
+    member: serializeMember(member, { showEmail: true, requesterId: req.user.id }),
   });
 };
 
@@ -126,6 +96,11 @@ export const removeMember = async (req, res) => {
 
   await BoardVisit.deleteOne({ boardId: req.board._id, userId });
   await updateMemberAccess(req.board._id.toString(), userId, null);
+
+  // Leaving is the user's own choice; being removed is worth telling them.
+  if (!isSelf) {
+    await memberRemoved({ board: req.board, userId, actor: req.user });
+  }
 
   res.status(200).json({
     success: true,

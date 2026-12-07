@@ -10,19 +10,26 @@ import {
   deleteBoard,
   applyBoardOperations,
 } from "../controllers/boardController.js";
-import { listMembers, addMember, updateMemberRole, removeMember } from "../controllers/memberController.js";
+import { listMembers, updateMemberRole, removeMember } from "../controllers/memberController.js";
+import { cancelInvitation, createInvitation, listInvitations } from "../controllers/invitationController.js";
+import {
+  cancelMyAccessRequest,
+  getMyAccessRequest,
+  listAccessRequests,
+  requestAccess,
+} from "../controllers/accessRequestController.js";
 import { createInvite, listInvites, revokeInvite } from "../controllers/inviteController.js";
 import { prepareBoardImport } from "../controllers/importController.js";
 import { importBodySchema } from "../services/importService.js";
 import { requireAi, requireAiPermission, runBoardAi } from "../controllers/aiController.js";
-import { aiLimiter } from "../middlewares/rateLimits.js";
+import { aiLimiter, inviteLimiter } from "../middlewares/rateLimits.js";
 import { aiParams, aiBodySchema } from "../validation/ai.js";
 import { boardIdParams } from "../validation/common.js";
+import { boardInvitationParams, createInvitationSchema, requestAccessSchema } from "../validation/notifications.js";
 import {
   createBoardSchema,
   renameBoardSchema,
   listBoardsQuery,
-  addMemberSchema,
   updateMemberSchema,
   memberParams,
   createInviteSchema,
@@ -80,13 +87,6 @@ router.post(
 // Collaborators
 router.get("/:id/members", validate({ params: boardIdParams }), requireBoardPermission("view"), listMembers);
 
-router.post(
-  "/:id/members",
-  validate({ params: boardIdParams, body: addMemberSchema }),
-  requireBoardPermission("invite"),
-  addMember
-);
-
 router.patch(
   "/:id/members/:userId",
   validate({ params: memberParams, body: updateMemberSchema }),
@@ -101,6 +101,41 @@ router.delete(
   requireBoardPermission("view"),
   removeMember
 );
+
+// Invitations by email: the invitee joins after accepting (see /api/invitations).
+router.get("/:id/invitations", validate({ params: boardIdParams }), requireBoardPermission("invite"), listInvitations);
+
+router.post(
+  "/:id/invitations",
+  validate({ params: boardIdParams, body: createInvitationSchema }),
+  requireBoardPermission("invite"),
+  inviteLimiter,
+  createInvitation
+);
+
+router.delete(
+  "/:id/invitations/:invitationId",
+  validate({ params: boardInvitationParams }),
+  requireBoardPermission("invite"),
+  cancelInvitation
+);
+
+// Access requests. Asking needs no access to the board; listing is for the
+// owner, who decides through /api/access-requests.
+router.get(
+  "/:id/access-requests",
+  validate({ params: boardIdParams }),
+  requireBoardPermission("managePermissions"),
+  listAccessRequests
+);
+router.get("/:id/access-requests/mine", validate({ params: boardIdParams }), getMyAccessRequest);
+router.post(
+  "/:id/access-requests",
+  validate({ params: boardIdParams, body: requestAccessSchema }),
+  inviteLimiter,
+  requestAccess
+);
+router.delete("/:id/access-requests/mine", validate({ params: boardIdParams }), cancelMyAccessRequest);
 
 // Invitation links
 router.get("/:id/invites", validate({ params: boardIdParams }), requireBoardPermission("invite"), listInvites);

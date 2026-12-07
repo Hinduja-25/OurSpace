@@ -12,6 +12,7 @@ import { toast } from "../../stores/toastStore.js";
 import { LogoMark, Avatar } from "../ui/Brand.jsx";
 import Button from "../ui/Button.jsx";
 import UserMenu from "../UserMenu.jsx";
+import NotificationBell from "../notifications/NotificationBell.jsx";
 import FileMenu from "./FileMenu.jsx";
 
 // Loaded the first time the dialog opens.
@@ -191,6 +192,7 @@ export default function TopBar() {
             <span className="sr-only">People on this board</span>
           </button>
         )}
+        <NotificationBell />
         <UserMenu />
       </div>
 

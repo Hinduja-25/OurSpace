@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 import { allowRequest, socketAuth } from "./socketAuth.js";
 import { registerBoardHandlers } from "./boardHandlers.js";
 import { setIo } from "./bridge.js";
+import { initNotificationSocket } from "./notifications.js";
 
 // Attaches Socket.IO to the HTTP server. Designed for a single instance; to
 // run several, add @socket.io/redis-adapter here and move the op cache and
@@ -18,6 +19,9 @@ export const initRealtime = (httpServer) => {
 
   io.use(socketAuth);
   io.on("connection", (socket) => registerBoardHandlers(io, socket));
+
+  // Per-user notification delivery, on its own namespace.
+  initNotificationSocket(io);
 
   setIo(io);
   return io;

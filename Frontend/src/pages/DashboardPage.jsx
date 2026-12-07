@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LogIn, LogOut, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { boardsApi } from "../api/endpoints.js";
@@ -11,6 +11,8 @@ import Button from "../components/ui/Button.jsx";
 import Menu, { MenuItem } from "../components/ui/Menu.jsx";
 import { ConfirmDialog } from "../components/ui/Modal.jsx";
 import UserMenu from "../components/UserMenu.jsx";
+import NotificationBell from "../components/notifications/NotificationBell.jsx";
+import { useNotificationStore } from "../stores/notificationStore.js";
 import { CreateBoardDialog, JoinBoardDialog, RenameBoardDialog } from "../components/dashboard/BoardDialogs.jsx";
 
 const FILTERS = [
@@ -30,7 +32,7 @@ const EMPTY_MESSAGES = {
   all: "No boards yet. Create one to start drawing.",
   recent: "Boards you open will show up here.",
   owned: "You haven't created any boards yet.",
-  shared: "Nothing has been shared with you yet. Ask a teammate for an invitation link.",
+  shared: "Nothing has been shared with you yet. Ask a teammate to invite you.",
 };
 
 function BoardThumbnail({ title }) {
@@ -63,21 +65,36 @@ export default function DashboardPage() {
     return () => clearTimeout(id);
   }, [search]);
 
-  const load = useCallback(async () => {
-    setStatus("loading");
-    try {
-      const data = await boardsApi.list({ filter, ...(query ? { search: query } : {}) });
-      setBoards(data.boards);
-      setStatus("ready");
-    } catch (error) {
-      setLoadError(errorMessage(error, "Could not load your boards"));
-      setStatus("error");
-    }
-  }, [filter, query]);
+  // `quiet` refreshes in place, without the loading state.
+  const load = useCallback(
+    async ({ quiet = false } = {}) => {
+      if (!quiet) setStatus("loading");
+      try {
+        const data = await boardsApi.list({ filter, ...(query ? { search: query } : {}) });
+        setBoards(data.boards);
+        setStatus("ready");
+      } catch (error) {
+        if (quiet) return;
+        setLoadError(errorMessage(error, "Could not load your boards"));
+        setStatus("error");
+      }
+    },
+    [filter, query]
+  );
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // A notification changed which boards this user has (joined, removed,
+  // board deleted, role changed): refresh the list.
+  const boardsVersion = useNotificationStore((s) => s.boardsVersion);
+  const seenVersion = useRef(boardsVersion);
+  useEffect(() => {
+    if (boardsVersion === seenVersion.current) return;
+    seenVersion.current = boardsVersion;
+    load({ quiet: true });
+  }, [boardsVersion, load]);
 
   useEffect(() => {
     document.title = "Boards · ourSpace";
@@ -108,7 +125,10 @@ export default function DashboardPage() {
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Logo to="/dashboard" />
-          <UserMenu />
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <UserMenu />
+          </div>
         </div>
       </header>
 
@@ -166,7 +186,7 @@ export default function DashboardPage() {
           {status === "error" && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <p className="text-sm text-zinc-600">{loadError}</p>
-              <Button variant="secondary" size="sm" onClick={load}>
+              <Button variant="secondary" size="sm" onClick={() => load()}>
                 Try again
               </Button>
             </div>

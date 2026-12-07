@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { setUnauthorizedHandler } from "./api/client.js";
 import { useAuthStore } from "./stores/authStore.js";
 import { toast } from "./stores/toastStore.js";
+import { syncNotificationsWithAuth } from "./realtime/notifications.js";
 import { ProtectedRoute, GuestRoute } from "./components/RouteGuards.jsx";
 import Toaster from "./components/ui/Toaster.jsx";
 import Button from "./components/ui/Button.jsx";
@@ -43,6 +44,9 @@ export default function App() {
       );
     });
   }, [init]);
+
+  // Live notifications for whoever is signed in.
+  useEffect(() => syncNotificationsWithAuth(), []);
 
   return (
     <>

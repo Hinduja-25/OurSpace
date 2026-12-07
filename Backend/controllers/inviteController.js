@@ -1,12 +1,11 @@
 import crypto from "node:crypto";
 import Board from "../models/board.js";
-import BoardMember from "../models/boardMember.js";
 import Invite, { serializeInvite } from "../models/invite.js";
 import { env } from "../config/env.js";
-import { roleRank } from "../shared/permissions.js";
 import { INVITE_EXPIRY } from "../validation/board.js";
 import { AppError, notFound } from "../utils/AppError.js";
-import { updateMemberAccess } from "../realtime/bridge.js";
+import { grantMembership, roleOnBoard } from "../services/membershipService.js";
+import { closeOpenRequests, collaboratorJoined } from "../services/notifications/boardEvents.js";
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -33,12 +32,6 @@ const findUsableInvite = async (token) => {
   }
 
   return { invite, board };
-};
-
-const currentRole = async (board, userId) => {
-  if (board.ownerId._id.toString() === userId) return "owner";
-  const membership = await BoardMember.findOne({ boardId: board._id, userId }).select("role").lean();
-  return membership?.role ?? null;
 };
 
 // POST /api/boards/:id/invites { role, expiresIn } — owner only.
@@ -97,7 +90,7 @@ export const previewInvite = async (req, res) => {
       ownerName: board.ownerId.name,
       role: invite.role,
       expiresAt: invite.expiresAt,
-      currentRole: await currentRole(board, req.user.id),
+      currentRole: await roleOnBoard(board, req.user.id),
     },
   });
 };
@@ -107,25 +100,20 @@ export const previewInvite = async (req, res) => {
 export const acceptInvite = async (req, res) => {
   const { invite, board } = await findUsableInvite(req.valid.params.token);
   const userId = req.user.id;
-  const existingRole = await currentRole(board, userId);
-
-  let role = existingRole;
-
-  if (existingRole === null) {
-    await BoardMember.updateOne(
-      { boardId: board._id, userId },
-      { $setOnInsert: { role: invite.role, addedBy: invite.createdBy } },
-      { upsert: true }
-    );
-    role = invite.role;
-  } else if (existingRole !== "owner" && roleRank(invite.role) > roleRank(existingRole)) {
-    await BoardMember.updateOne({ boardId: board._id, userId }, { $set: { role: invite.role } });
-    role = invite.role;
-    await updateMemberAccess(board._id.toString(), userId, role);
-  }
+  const { previousRole: existingRole, role, joined } = await grantMembership({
+    board,
+    userId,
+    role: invite.role,
+    addedBy: invite.createdBy,
+  });
 
   if (existingRole !== "owner") {
     await Invite.updateOne({ _id: invite._id }, { $inc: { uses: 1 } });
+  }
+
+  if (joined) {
+    await closeOpenRequests({ board, userId });
+    await collaboratorJoined({ board, user: req.user, role });
   }
 
   res.status(200).json({
