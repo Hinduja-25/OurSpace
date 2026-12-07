@@ -1,4 +1,5 @@
 import { useBoardStore } from "../stores/boardStore.js";
+import { useUiStore } from "../stores/uiStore.js";
 import { boardsApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import { getStage } from "./stage.js";
@@ -16,6 +17,12 @@ const MAX_PNG_SIDE = 8192; // stays within every browser's canvas limits
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
 const board = () => useBoardStore.getState();
+
+const nextFrames = (count) =>
+  new Promise((resolve) => {
+    const step = (left) => (left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1)));
+    step(count);
+  });
 
 export const fileName = (title, extension) => {
   const base = String(title ?? "")
@@ -86,12 +93,16 @@ export const exportPng = async () => {
   let rendered;
 
   try {
+    // Large boards mount only on-screen elements; mount them all first.
+    useUiStore.getState().setRenderAll(true);
+    await nextFrames(2);
     hidden.forEach((node) => node.visible(false));
     stage.setAttrs({ x: -region.x, y: -region.y, scaleX: 1, scaleY: 1 });
     rendered = stage.toCanvas({ x: 0, y: 0, width: region.width, height: region.height, pixelRatio });
   } finally {
     stage.setAttrs(view);
     hidden.forEach((node) => node.visible(true));
+    useUiStore.getState().setRenderAll(false);
     stage.batchDraw();
   }
 

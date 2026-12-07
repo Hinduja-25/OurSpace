@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Konva from "konva";
 import { Stage, Layer, Rect, Line, Group } from "react-konva";
 import { can } from "@shared/permissions.js";
 import { boundsIntersect } from "@shared/geometry.js";
 import { useBoardStore } from "../../stores/boardStore.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { createElements, deleteElements, selectIds } from "../../canvas/commands.js";
+import { createLongPress } from "../../canvas/longPress.js";
 import { buildElement, connectorsAttachedTo, elementBounds, maxZ, snap, topmostBoxAt } from "../../canvas/elementUtils.js";
 import { measureTextHeight } from "../../canvas/textMeasure.js";
 import { zoomAt } from "../../canvas/viewport.js";
 import { fitToContent } from "../../canvas/viewActions.js";
 import { createId } from "../../lib/id.js";
-import ElementNode from "./ElementNode.jsx";
+import ElementsLayer from "./ElementsLayer.jsx";
 import GridLayer from "./GridLayer.jsx";
 import SelectionTransformer from "./SelectionTransformer.jsx";
 import TextEditor from "./TextEditor.jsx";
@@ -21,6 +23,10 @@ import { sendCursor, hideCursor } from "../../realtime/boardSession.js";
 import { setStage } from "../../canvas/stage.js";
 
 const ACCENT = "#3b6cf6";
+
+// A drag starts only after the pointer moves a few pixels, so a tap or a
+// long press with a slightly moving finger does not nudge the element.
+Konva.dragDistance = 4;
 const SHAPE_TOOLS = new Set(["rectangle", "circle", "ellipse", "diamond", "sticky", "text"]);
 const DEFAULT_SIZES = {
   rectangle: [160, 90],
@@ -95,9 +101,9 @@ export default function BoardCanvas() {
   const gesture = useRef(null);
   const pinch = useRef(null);
   const fitted = useRef(false);
+  const longPress = useRef(null);
   const [draft, setDraft] = useState(null);
 
-  const order = useBoardStore((s) => s.order);
   const editable = useBoardStore((s) => can(s.role, "editElements"));
   const tool = useUiStore((s) => s.tool);
   const viewport = useUiStore((s) => s.viewport);
@@ -133,8 +139,11 @@ export default function BoardCanvas() {
     }
   }, [stageSize.width]);
 
+  useEffect(() => () => longPress.current?.cancel(), []);
+
   // Cancel an in-progress gesture when the tool changes.
   useEffect(() => {
+    longPress.current?.cancel();
     gesture.current = null;
     setDraft(null);
     useUiStore.getState().setErasingIds([]);
@@ -163,8 +172,49 @@ export default function BoardCanvas() {
     if (edit) useUiStore.getState().setEditingId(element.id);
   };
 
+  // Opens the context menu at a screen point for whatever is under it. An
+  // element that is not selected becomes the selection; empty canvas clears it.
+  const openMenu = (target, clientX, clientY) => {
+    const stage = stageRef.current;
+    let node = target;
+    while (node && node !== stage && !node.hasName("element")) node = node.getParent();
+
+    if (node && node !== stage) {
+      if (node.isDragging()) node.stopDrag();
+      const id = node.id();
+      if (!useBoardStore.getState().selectedIds.includes(id)) selectIds([id]);
+    } else {
+      useBoardStore.getState().clearSelection();
+    }
+
+    gesture.current = null;
+    setDraft(null);
+    const rect = containerRef.current.getBoundingClientRect();
+    useUiStore.getState().openContextMenu({ x: clientX - rect.left, y: clientY - rect.top });
+  };
+
+  if (!longPress.current) {
+    longPress.current = createLongPress((press) => {
+      // A finger that is already dragging something is moving it, not pressing.
+      if (Konva.isDragging() || pinch.current) return;
+      openMenu(press.target, press.clientX, press.clientY);
+    });
+  }
+
+  // Right-click (mouse) opens the menu; on touch screens a long press does.
+  const handleContextMenu = (event) => {
+    event.evt.preventDefault();
+    if (event.evt.pointerType && event.evt.pointerType !== "mouse") return;
+    if (longPress.current.recentlyFired() || tool !== "select") return;
+    openMenu(event.target, event.evt.clientX, event.evt.clientY);
+  };
+
   const handlePointerDown = (event) => {
+    useUiStore.getState().closeContextMenu();
     if (panning || pinch.current) return;
+    if (tool === "select" && event.evt.pointerType !== "mouse") {
+      longPress.current.start({ target: event.target, clientX: event.evt.clientX, clientY: event.evt.clientY });
+    }
     if (event.evt.pointerType === "mouse" && event.evt.button !== 0) return;
 
     const stage = stageRef.current;
@@ -201,7 +251,8 @@ export default function BoardCanvas() {
     }
   };
 
-  const handlePointerMove = () => {
+  const handlePointerMove = (event) => {
+    longPress.current.move(event.evt.clientX, event.evt.clientY);
     const point = worldPointer();
     if (point) sendCursor(point);
 
@@ -232,6 +283,7 @@ export default function BoardCanvas() {
   };
 
   const handlePointerUp = () => {
+    longPress.current.cancel();
     const g = gesture.current;
     gesture.current = null;
     setDraft(null);
@@ -331,6 +383,7 @@ export default function BoardCanvas() {
   // Ctrl/Cmd + wheel (and trackpad pinch) zooms; plain wheel pans.
   const handleWheel = (event) => {
     event.evt.preventDefault();
+    useUiStore.getState().closeContextMenu();
     const { viewport: vp, setViewport } = useUiStore.getState();
 
     if (event.evt.ctrlKey || event.evt.metaKey) {
@@ -349,6 +402,7 @@ export default function BoardCanvas() {
     const touches = event.evt.touches;
     if (touches.length !== 2) return;
     event.evt.preventDefault();
+    longPress.current.cancel();
 
     gesture.current = null;
     setDraft(null);
@@ -413,15 +467,12 @@ export default function BoardCanvas() {
           onDblClick={handleDoubleClick}
           onDblTap={handleDoubleClick}
           onWheel={handleWheel}
+          onContextMenu={handleContextMenu}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
           {showGrid && <GridLayer viewport={viewport} size={stageSize} />}
-          <Layer>
-            {order.map((id) => (
-              <ElementNode key={id} id={id} />
-            ))}
-          </Layer>
+          <ElementsLayer />
           <Layer name="export-hidden">
             <SelectionTransformer />
             {draft?.type !== "shape" && <Draft draft={draft} style={style} />}

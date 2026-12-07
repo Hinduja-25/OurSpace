@@ -5,6 +5,7 @@ import { isConnectorType } from "@shared/elements.js";
 import { useBoardStore } from "../../stores/boardStore.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { commitTransform } from "../../canvas/gestures.js";
+import { ELEMENTS_LAYER } from "./ElementsLayer.jsx";
 
 const ACCENT = "#3b6cf6";
 
@@ -29,9 +30,11 @@ export default function SelectionTransformer() {
     const transformer = ref.current;
     if (!transformer) return;
 
-    const stage = transformer.getStage();
+    // Element nodes are direct children of the elements layer, so only that
+    // layer's children are searched (not every shape on a large board).
+    const layer = transformer.getStage().findOne(`.${ELEMENTS_LAYER}`);
     const ids = new Set(key ? key.split(",") : []);
-    const nodes = stage.find((node) => node.hasName("element") && ids.has(node.id()));
+    const nodes = ids.size && layer ? layer.getChildren((node) => ids.has(node.id())) : [];
 
     transformer.nodes(nodes);
     transformer.getLayer()?.batchDraw();

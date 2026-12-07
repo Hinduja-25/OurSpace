@@ -50,7 +50,7 @@ export function MenuItem({ icon: Icon, danger, children, ...props }) {
       type="button"
       role="menuitem"
       className={cn(
-        "flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-zinc-50",
+        "flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-zinc-50 focus-visible:bg-zinc-50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
         danger ? "text-red-600" : "text-zinc-700"
       )}
       {...props}

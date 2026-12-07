@@ -202,7 +202,8 @@ export default function PropertiesPanel() {
   const tool = useUiStore((s) => s.tool);
   const style = useUiStore((s) => s.style);
   const setStyle = useUiStore((s) => s.setStyle);
-  const [collapsed, setCollapsed] = useState(false);
+  // Starts folded on phones, where it would otherwise cover much of the canvas.
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia?.("(max-width: 767px)").matches ?? false);
   const aiOpen = useAiStore((s) => s.open);
 
   const drawingType = toolElementType(tool);

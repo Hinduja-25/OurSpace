@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
 
@@ -19,6 +21,10 @@ const envSchema = z.object({
   CLIENT_URL: z.string().default("http://localhost:5173"),
 
   COOKIE_NAME: z.string().default("wb_token"),
+
+  // Folder of the built frontend to serve. Defaults to ../Frontend/dist in
+  // production; "none" turns it off (e.g. when the frontend is hosted elsewhere).
+  CLIENT_DIST: z.string().optional(),
 
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash"),
@@ -42,10 +48,19 @@ if (!parsed.success) {
 
 const values = parsed.data;
 
+const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+const resolveClientDist = () => {
+  if (values.CLIENT_DIST === "none") return null;
+  if (values.CLIENT_DIST) return path.resolve(backendDir, values.CLIENT_DIST);
+  return values.NODE_ENV === "production" ? path.resolve(backendDir, "../Frontend/dist") : null;
+};
+
 export const env = Object.freeze({
   ...values,
   isProduction: values.NODE_ENV === "production",
   isTest: values.NODE_ENV === "test",
+  clientDist: resolveClientDist(),
   clientOrigins: values.CLIENT_URL.split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean),

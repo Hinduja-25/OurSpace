@@ -1,0 +1,15 @@
+{
+  "name": "ourspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ourSpace: real-time collaborative whiteboard with an AI diagram assistant",
+  "scripts": {
+    "install:all": "npm ci --prefix Backend && npm ci --prefix Frontend",
+    "build": "npm ci --prefix Backend --omit=dev && npm ci --prefix Frontend && npm run build --prefix Frontend",
+    "start": "npm start --prefix Backend",
+    "test": "npm test --prefix Backend && npm test --prefix Frontend"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

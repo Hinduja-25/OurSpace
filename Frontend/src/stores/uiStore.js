@@ -17,12 +17,16 @@ const initialState = {
   canUndo: false,
   canRedo: false,
   templatesOpen: false,
+  // Screen position ({ x, y } in the canvas area) of the open context menu.
+  contextMenu: null,
+  // Mounts every element, including off-screen ones (used by PNG export).
+  renderAll: false,
 };
 
 export const useUiStore = create((set) => ({
   ...initialState,
 
-  setTool: (tool) => set({ tool, editingId: null }),
+  setTool: (tool) => set({ tool, editingId: null, contextMenu: null }),
   setStyle: (patch) => set((state) => ({ style: { ...state.style, ...patch } })),
   setViewport: (viewport) => set({ viewport }),
   setStageSize: (stageSize) => set({ stageSize }),
@@ -33,6 +37,9 @@ export const useUiStore = create((set) => ({
   setSpacePanning: (spacePanning) => set({ spacePanning }),
   setHistoryState: (canUndo, canRedo) => set({ canUndo, canRedo }),
   setTemplatesOpen: (templatesOpen) => set({ templatesOpen }),
+  openContextMenu: (contextMenu) => set({ contextMenu }),
+  closeContextMenu: () => set((state) => (state.contextMenu ? { contextMenu: null } : state)),
+  setRenderAll: (renderAll) => set({ renderAll }),
 
   // Keeps the user's style preferences, resets everything else.
   reset: () =>

@@ -14,16 +14,17 @@ import Toolbar from "../components/workspace/Toolbar.jsx";
 import PropertiesPanel from "../components/workspace/PropertiesPanel.jsx";
 import BottomControls from "../components/workspace/BottomControls.jsx";
 import useWorkspaceShortcuts from "../components/workspace/useWorkspaceShortcuts.js";
-import TemplatesDialog from "../components/workspace/TemplatesDialog.jsx";
 import EmptyBoardHint from "../components/workspace/EmptyBoardHint.jsx";
+import CanvasContextMenu from "../components/workspace/CanvasContextMenu.jsx";
 import AiPreviewBar from "../components/ai/AiPreviewBar.jsx";
 import Button from "../components/ui/Button.jsx";
 import { FullPageSpinner, Logo } from "../components/ui/Brand.jsx";
 import { useAiStore } from "../stores/aiStore.js";
 import { resetAi } from "../canvas/ai.js";
 
-// Loaded the first time someone opens the assistant.
+// Loaded the first time someone opens them.
 const AiPanel = lazy(() => import("../components/ai/AiPanel.jsx"));
+const TemplatesDialog = lazy(() => import("../components/workspace/TemplatesDialog.jsx"));
 
 function BoardMessage({ title, message }) {
   return (
@@ -50,6 +51,7 @@ export default function BoardPage() {
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
   const aiOpen = useAiStore((s) => s.open);
+  const templatesOpen = useUiStore((s) => s.templatesOpen);
 
   const editable = can(role, "editElements");
   useWorkspaceShortcuts({ enabled: status === "ready", editable });
@@ -149,13 +151,18 @@ export default function BoardPage() {
         <PropertiesPanel />
         <BottomControls />
         <AiPreviewBar />
+        <CanvasContextMenu />
         {aiOpen && (
           <Suspense fallback={null}>
             <AiPanel />
           </Suspense>
         )}
       </main>
-      {editable && <TemplatesDialog />}
+      {editable && templatesOpen && (
+        <Suspense fallback={null}>
+          <TemplatesDialog />
+        </Suspense>
+      )}
     </div>
   );
 }

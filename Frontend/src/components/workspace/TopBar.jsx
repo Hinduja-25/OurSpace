@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronLeft, CloudOff, Eye, LoaderCircle, RefreshCw, Share2, Sparkles, Users } from "lucide-react";
 import { can } from "@shared/permissions.js";
@@ -12,8 +12,10 @@ import { toast } from "../../stores/toastStore.js";
 import { LogoMark, Avatar } from "../ui/Brand.jsx";
 import Button from "../ui/Button.jsx";
 import UserMenu from "../UserMenu.jsx";
-import ShareDialog from "./ShareDialog.jsx";
 import FileMenu from "./FileMenu.jsx";
+
+// Loaded the first time the dialog opens.
+const ShareDialog = lazy(() => import("./ShareDialog.jsx"));
 
 const SAVE_STATES = {
   saved: { icon: Check, label: "Saved", className: "text-zinc-500" },
@@ -155,14 +157,15 @@ export default function TopBar() {
       <BoardTitle />
 
       {!canEdit && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600" title="View only">
           <Eye className="h-3.5 w-3.5" aria-hidden />
-          View only
+          <span className="hidden sm:inline">View only</span>
+          <span className="sr-only sm:hidden">View only</span>
         </span>
       )}
       <SaveStatus canEdit={canEdit} />
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <Collaborators onClick={() => setShareOpen(true)} />
         <button
           type="button"
@@ -191,7 +194,11 @@ export default function TopBar() {
         <UserMenu />
       </div>
 
-      <ShareDialog open={shareOpen} onClose={() => setShareOpen(false)} />
+      {shareOpen && (
+        <Suspense fallback={null}>
+          <ShareDialog open onClose={() => setShareOpen(false)} />
+        </Suspense>
+      )}
     </header>
   );
 }
