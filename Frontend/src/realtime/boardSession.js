@@ -73,6 +73,7 @@ const leaveEditMode = () => {
   const ui = useUiStore.getState();
   ui.setTool("select");
   ui.setEditingId(null);
+  ui.setTemplatesOpen(false);
 };
 
 // A collaborator's created or updated elements.

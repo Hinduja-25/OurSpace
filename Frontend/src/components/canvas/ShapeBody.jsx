@@ -1,6 +1,8 @@
-import { Rect, Ellipse, Line, Arrow, Text } from "react-konva";
+import { Rect, Ellipse, Line, Arrow, Text, Label as KonvaLabel, Tag } from "react-konva";
+import { isConnectorType } from "@shared/elements.js";
 import { dashArray } from "../../canvas/elementUtils.js";
-import { FONT_FAMILY, LINE_HEIGHT, textPadding } from "../../canvas/textMeasure.js";
+import { FONT_FAMILY, LINE_HEIGHT, textPadding } from "../../canvas/textStyle.js";
+import { canvasMeasure } from "../../canvas/svgExport.js";
 
 const ACCENT = "#3b6cf6";
 
@@ -53,10 +55,21 @@ export const LinearShape = ({ element, points, selected }) => {
     perfectDrawEnabled: false,
   };
 
+  const n = points.length;
+  const labelled = isConnectorType(element.type) && element.text && n >= 4;
+
   return (
     <>
       {selected && (
-        <Line points={points} stroke={ACCENT} strokeWidth={sw + 8} opacity={0.25} lineCap="round" listening={false} />
+        <Line
+          name="export-hidden"
+          points={points}
+          stroke={ACCENT}
+          strokeWidth={sw + 8}
+          opacity={0.25}
+          lineCap="round"
+          listening={false}
+        />
       )}
       {element.type === "arrow" || element.arrowEnd || element.arrowStart ? (
         <Arrow
@@ -70,7 +83,32 @@ export const LinearShape = ({ element, points, selected }) => {
       ) : (
         <Line {...common} />
       )}
+      {labelled && <ConnectorLabel element={element} x={(points[0] + points[n - 2]) / 2} y={(points[1] + points[n - 1]) / 2} />}
     </>
+  );
+};
+
+// A connector's label, centred on the line on a white tag.
+const ConnectorLabel = ({ element, x, y }) => {
+  const fontSize = element.fontSize ?? 14;
+  const lines = String(element.text).split("\n");
+  const height = lines.length * fontSize * LINE_HEIGHT + 8;
+  const width = Math.max(...lines.map((line) => canvasMeasure(line, fontSize, "normal"))) + 8;
+
+  return (
+    <KonvaLabel x={x - width / 2} y={y - height / 2} listening={false}>
+      <Tag fill="#ffffff" cornerRadius={4} />
+      <Text
+        text={element.text}
+        fontFamily={FONT_FAMILY}
+        fontSize={fontSize}
+        lineHeight={LINE_HEIGHT}
+        fill={element.fontColor ?? "#1f2937"}
+        align="center"
+        padding={4}
+        perfectDrawEnabled={false}
+      />
+    </KonvaLabel>
   );
 };
 

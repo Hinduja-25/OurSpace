@@ -159,6 +159,40 @@ function NumberField({ label, value, onCommit, min }) {
   );
 }
 
+// Text input that commits on blur or Enter (connector labels).
+function LabelField({ element }) {
+  const [draft, setDraft] = useState(element.text ?? "");
+
+  useEffect(() => setDraft(element.text ?? ""), [element.id, element.text]);
+
+  const commit = () => {
+    const text = draft.trim().slice(0, 200);
+    if (text === (element.text ?? "")) return;
+    updateElements([{ id: element.id, patch: { text, ...(element.fontSize ? {} : { fontSize: 14 }) } }]);
+  };
+
+  return (
+    <input
+      type="text"
+      aria-label="Connector label"
+      placeholder="Add a label"
+      maxLength={200}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          setDraft(element.text ?? "");
+          e.currentTarget.blur();
+        }
+        e.stopPropagation(); // keep workspace shortcuts (Delete, letters) out of typing
+      }}
+      className="h-8 w-full rounded-md border border-zinc-200 px-2 text-xs text-zinc-800 outline-none focus:border-accent"
+    />
+  );
+}
+
 const round = (value) => Math.round((value ?? 0) * 10) / 10;
 
 export default function PropertiesPanel() {
@@ -272,6 +306,12 @@ export default function PropertiesPanel() {
                   { value: "dotted", label: "Dotted", content: <span className="block w-6 border-t-2 border-dotted border-current" /> },
                 ]}
               />
+            </Section>
+          )}
+
+          {single && isConnectorType(single.type) && (
+            <Section title="Label">
+              <LabelField element={single} />
             </Section>
           )}
 

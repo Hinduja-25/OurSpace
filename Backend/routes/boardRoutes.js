@@ -12,6 +12,8 @@ import {
 } from "../controllers/boardController.js";
 import { listMembers, addMember, updateMemberRole, removeMember } from "../controllers/memberController.js";
 import { createInvite, listInvites, revokeInvite } from "../controllers/inviteController.js";
+import { prepareBoardImport } from "../controllers/importController.js";
+import { importBodySchema } from "../services/importService.js";
 import { boardIdParams } from "../validation/common.js";
 import {
   createBoardSchema,
@@ -50,6 +52,14 @@ router.post(
   validate({ params: boardIdParams, body: operationsBodySchema }),
   requireBoardPermission("editElements"),
   applyBoardOperations
+);
+
+// Import an exported board file (validated here, inserted by the client).
+router.post(
+  "/:id/import",
+  validate({ params: boardIdParams, body: importBodySchema }),
+  requireBoardPermission("editElements"),
+  prepareBoardImport
 );
 
 // Collaborators

@@ -16,6 +16,7 @@ const initialState = {
   spacePanning: false,
   canUndo: false,
   canRedo: false,
+  templatesOpen: false,
 };
 
 export const useUiStore = create((set) => ({
@@ -31,6 +32,7 @@ export const useUiStore = create((set) => ({
   setErasingIds: (erasingIds) => set({ erasingIds }),
   setSpacePanning: (spacePanning) => set({ spacePanning }),
   setHistoryState: (canUndo, canRedo) => set({ canUndo, canRedo }),
+  setTemplatesOpen: (templatesOpen) => set({ templatesOpen }),
 
   // Keeps the user's style preferences, resets everything else.
   reset: () =>

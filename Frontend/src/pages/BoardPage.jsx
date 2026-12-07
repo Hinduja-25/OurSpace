@@ -14,6 +14,8 @@ import Toolbar from "../components/workspace/Toolbar.jsx";
 import PropertiesPanel from "../components/workspace/PropertiesPanel.jsx";
 import BottomControls from "../components/workspace/BottomControls.jsx";
 import useWorkspaceShortcuts from "../components/workspace/useWorkspaceShortcuts.js";
+import TemplatesDialog from "../components/workspace/TemplatesDialog.jsx";
+import EmptyBoardHint from "../components/workspace/EmptyBoardHint.jsx";
 import Button from "../components/ui/Button.jsx";
 import { FullPageSpinner, Logo } from "../components/ui/Brand.jsx";
 
@@ -133,10 +135,12 @@ export default function BoardPage() {
       <TopBar />
       <main className="relative flex-1 overflow-hidden">
         <BoardCanvas />
+        <EmptyBoardHint />
         <Toolbar />
         <PropertiesPanel />
         <BottomControls />
       </main>
+      {editable && <TemplatesDialog />}
     </div>
   );
 }

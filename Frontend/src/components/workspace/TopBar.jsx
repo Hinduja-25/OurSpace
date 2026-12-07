@@ -12,6 +12,7 @@ import { LogoMark, Avatar } from "../ui/Brand.jsx";
 import Button from "../ui/Button.jsx";
 import UserMenu from "../UserMenu.jsx";
 import ShareDialog from "./ShareDialog.jsx";
+import FileMenu from "./FileMenu.jsx";
 
 const SAVE_STATES = {
   saved: { icon: Check, label: "Saved", className: "text-zinc-500" },
@@ -160,6 +161,7 @@ export default function TopBar() {
 
       <div className="ml-auto flex items-center gap-2">
         <Collaborators onClick={() => setShareOpen(true)} />
+        <FileMenu />
         {isOwner ? (
           <Button size="sm" variant="accent" onClick={() => setShareOpen(true)}>
             <Share2 className="h-4 w-4" aria-hidden />

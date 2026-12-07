@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Stage, Layer, Rect, Line, Group } from "react-konva";
 import { can } from "@shared/permissions.js";
 import { boundsIntersect } from "@shared/geometry.js";
@@ -17,6 +17,7 @@ import TextEditor from "./TextEditor.jsx";
 import ShapeBody, { LinearShape } from "./ShapeBody.jsx";
 import CursorsLayer from "./CursorsLayer.jsx";
 import { sendCursor, hideCursor } from "../../realtime/boardSession.js";
+import { setStage } from "../../canvas/stage.js";
 
 const ACCENT = "#3b6cf6";
 const SHAPE_TOOLS = new Set(["rectangle", "circle", "ellipse", "diamond", "sticky", "text"]);
@@ -105,6 +106,12 @@ export default function BoardCanvas() {
   const style = useUiStore((s) => s.style);
 
   const panning = tool === "hand" || spacePanning;
+
+  // Shares the stage with features outside this component (PNG export).
+  const attachStage = useCallback((node) => {
+    stageRef.current = node;
+    setStage(node);
+  }, []);
 
   // Track the container size.
   useEffect(() => {
@@ -388,7 +395,7 @@ export default function BoardCanvas() {
     >
       {stageSize.width > 0 && (
         <Stage
-          ref={stageRef}
+          ref={attachStage}
           width={stageSize.width}
           height={stageSize.height}
           x={viewport.x}
@@ -414,7 +421,7 @@ export default function BoardCanvas() {
               <ElementNode key={id} id={id} />
             ))}
           </Layer>
-          <Layer>
+          <Layer name="export-hidden">
             <SelectionTransformer />
             {draft?.type !== "shape" && <Draft draft={draft} style={style} />}
             {draft?.type === "shape" && (

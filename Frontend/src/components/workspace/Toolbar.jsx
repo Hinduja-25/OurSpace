@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { LayoutTemplate, Trash2 } from "lucide-react";
 import { can } from "@shared/permissions.js";
 import { useBoardStore } from "../../stores/boardStore.js";
 import { useUiStore } from "../../stores/uiStore.js";
@@ -12,6 +12,7 @@ import { TOOLS } from "./tools.jsx";
 export default function Toolbar() {
   const tool = useUiStore((s) => s.tool);
   const setTool = useUiStore((s) => s.setTool);
+  const setTemplatesOpen = useUiStore((s) => s.setTemplatesOpen);
   const editable = useBoardStore((s) => can(s.role, "editElements"));
   const isEmpty = useBoardStore((s) => s.order.length === 0);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -45,6 +46,15 @@ export default function Toolbar() {
         {editable && (
           <>
             <div className="mx-1 w-px shrink-0 bg-zinc-200 md:mx-0 md:my-1 md:h-px md:w-auto" />
+            <button
+              type="button"
+              className="icon-btn shrink-0"
+              title="Templates"
+              aria-label="Templates"
+              onClick={() => setTemplatesOpen(true)}
+            >
+              <LayoutTemplate className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </button>
             <button
               type="button"
               className="icon-btn shrink-0 hover:text-red-600"

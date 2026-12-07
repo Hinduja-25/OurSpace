@@ -17,6 +17,7 @@ export const boardsApi = {
   remove: (id) => data(api.delete(`/boards/${id}`)),
   leave: (id, userId) => data(api.delete(`/boards/${id}/members/${userId}`)),
   applyOperations: (id, ops) => data(api.post(`/boards/${id}/operations`, { ops })),
+  prepareImport: (id, file) => data(api.post(`/boards/${id}/import`, { file })),
 };
 
 export const membersApi = {

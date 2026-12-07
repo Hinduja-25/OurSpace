@@ -23,7 +23,7 @@ export default function CursorsLayer({ scale }) {
   const cursors = usePresenceStore((s) => s.cursors);
 
   return (
-    <Layer listening={false}>
+    <Layer listening={false} name="export-hidden">
       {Object.entries(cursors).map(([socketId, c]) => (
         <Cursor key={socketId} x={c.x} y={c.y} name={c.name} color={userColor(c.userId)} scale={scale} />
       ))}

@@ -23,7 +23,7 @@ export default function GridLayer({ viewport, size }) {
   };
 
   return (
-    <Layer listening={false}>
+    <Layer listening={false} name="export-hidden">
       <Shape sceneFunc={sceneFunc} perfectDrawEnabled={false} />
     </Layer>
   );
