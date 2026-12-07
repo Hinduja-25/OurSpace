@@ -160,44 +160,6 @@ If the database is unreachable, the backend exits at startup with a clear messag
 | Frontend | `npm test` | Unit tests: sync engine, op queue, history, culling, long press, SVG export, AI client. |
 | root | `npm run build` / `npm start` | Install, build the frontend, then start the backend. For one-service deployment. |
 
+---
 
-
-## Deploying
-
-The frontend runs on **Vercel** and the API on **Render**. Vercel Functions only support WebSockets in beta, with connections that close every few minutes, so the Socket.IO server needs a long-running host.
-
-```
-browser ──► Vercel (ourspace.vercel.app)
-   │          ├─ static app (Frontend/dist)
-   │          └─ /api/*  ──proxy──►  Render (ourspace-api.onrender.com)
-   └──── WebSocket (Socket.IO) ─────►  Render
-```
-
-- REST calls go through Vercel's `/api` proxy, so the login cookie stays first-party on the app's domain.
-- Socket.IO connects straight to Render. It first fetches a 60-second ticket from `POST /api/auth/socket-ticket`, a new one on each reconnect, because the cookie isn't sent to Render's domain.
-
-### 1. Backend on Render
-
-1. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml`.
-2. When asked, set:
-   - `MONGODB_URI`: your Atlas connection string. In Atlas **Network Access**, allow `0.0.0.0/0`, because Render's outgoing IPs change.
-   - `CLIENT_URL`: the Vercel URL, e.g. `https://ourspace.vercel.app`, with no trailing slash. Invitation links use the first entry.
-   - `GEMINI_API_KEY`: optional.
-3. Wait for `https://<service>.onrender.com/api/health` to return `{"status":"ok"}`.
-
-On the free plan the service sleeps after 15 idle minutes. The first request afterwards takes about a minute.
-
-### 2. Frontend on Vercel
-
-1. If the Render URL isn't `https://ourspace-api.onrender.com`, change it in `vercel.json`.
-2. Import the repository in Vercel, leaving **Root Directory** as the repository root. `vercel.json` builds `Frontend` and proxies `/api`.
-3. Under **Settings > Environment Variables**, add `VITE_SOCKET_URL` = `https://<service>.onrender.com`. It is read at build time, so redeploy after changing it.
-4. Deploy. If the final domain differs from what you put in `CLIENT_URL`, update `CLIENT_URL` on Render.
-
-### Single server instead
-
-Alternatively, the whole app can run as one Node service, e.g. on Render or Railway:
-
-- Build command: `npm run build`. Start command: `npm start`. Both run from the repository root.
-- Express serves `Frontend/dist`, and `VITE_SOCKET_URL` is not needed.
-- Set `CLIENT_URL` to the service's own URL and leave `TRUST_PROXY` at 1.
+<p align="center">Made with ❤️</p>
