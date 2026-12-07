@@ -6,6 +6,7 @@ import { env } from "./config/env.js";
 import authRoutes from "./routes/authRoutes.js";
 import boardRoutes from "./routes/boardRoutes.js";
 import inviteRoutes from "./routes/inviteRoutes.js";
+import aiRoutes from "./routes/aiRoutes.js";
 import { originCheck } from "./middlewares/originCheck.js";
 import { apiLimiter } from "./middlewares/rateLimits.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
@@ -39,6 +40,7 @@ export const createApp = () => {
   app.use("/api/auth", authRoutes);
   app.use("/api/boards", boardRoutes);
   app.use("/api/invites", inviteRoutes);
+  app.use("/api/ai", aiRoutes);
 
   app.use("/api", notFoundHandler);
   app.use(errorHandler);

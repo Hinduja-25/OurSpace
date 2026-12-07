@@ -20,6 +20,16 @@ export const boardsApi = {
   prepareImport: (id, file) => data(api.post(`/boards/${id}/import`, { file })),
 };
 
+// The server may try two models and repair one bad answer (up to about
+// 150 s in the worst case), so AI requests get a much longer timeout.
+const AI_TIMEOUT_MS = 180_000;
+
+export const aiApi = {
+  status: () => data(api.get("/ai/status")),
+  run: (boardId, task, body, { signal } = {}) =>
+    data(api.post(`/boards/${boardId}/ai/${task}`, body, { signal, timeout: AI_TIMEOUT_MS })),
+};
+
 export const membersApi = {
   list: (boardId) => data(api.get(`/boards/${boardId}/members`)),
   add: (boardId, email, role) => data(api.post(`/boards/${boardId}/members`, { email, role })),

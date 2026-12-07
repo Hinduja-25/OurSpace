@@ -21,7 +21,9 @@ const envSchema = z.object({
   COOKIE_NAME: z.string().default("wb_token"),
 
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash"),
+  // Used when the main model is overloaded, too slow or retired. "none" turns it off.
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.5-flash-lite"),
 });
 
 const parsed = envSchema.safeParse({

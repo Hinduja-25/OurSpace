@@ -14,6 +14,9 @@ import { listMembers, addMember, updateMemberRole, removeMember } from "../contr
 import { createInvite, listInvites, revokeInvite } from "../controllers/inviteController.js";
 import { prepareBoardImport } from "../controllers/importController.js";
 import { importBodySchema } from "../services/importService.js";
+import { requireAi, requireAiPermission, runBoardAi } from "../controllers/aiController.js";
+import { aiLimiter } from "../middlewares/rateLimits.js";
+import { aiParams, aiBodySchema } from "../validation/ai.js";
 import { boardIdParams } from "../validation/common.js";
 import {
   createBoardSchema,
@@ -60,6 +63,18 @@ router.post(
   validate({ params: boardIdParams, body: importBodySchema }),
   requireBoardPermission("editElements"),
   prepareBoardImport
+);
+
+// AI assistant: generate, brainstorm, modify, organize (editors) and explain
+// (anyone with access). Returns a proposal; nothing is saved here.
+router.post(
+  "/:id/ai/:task",
+  validate({ params: aiParams, body: aiBodySchema }),
+  requireAi,
+  requireBoardPermission("view"),
+  requireAiPermission,
+  aiLimiter,
+  runBoardAi
 );
 
 // Collaborators

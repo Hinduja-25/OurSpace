@@ -16,6 +16,7 @@ import SelectionTransformer from "./SelectionTransformer.jsx";
 import TextEditor from "./TextEditor.jsx";
 import ShapeBody, { LinearShape } from "./ShapeBody.jsx";
 import CursorsLayer from "./CursorsLayer.jsx";
+import GhostLayer from "./GhostLayer.jsx";
 import { sendCursor, hideCursor } from "../../realtime/boardSession.js";
 import { setStage } from "../../canvas/stage.js";
 
@@ -441,6 +442,7 @@ export default function BoardCanvas() {
               </Group>
             )}
           </Layer>
+          <GhostLayer scale={viewport.scale} />
           <CursorsLayer scale={viewport.scale} />
         </Stage>
       )}

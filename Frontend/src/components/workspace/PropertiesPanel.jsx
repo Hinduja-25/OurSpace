@@ -18,6 +18,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { can } from "@shared/permissions.js";
+import { useAiStore } from "../../stores/aiStore.js";
 import { STICKY_COLORS, isConnectorType } from "@shared/elements.js";
 import { useBoardStore } from "../../stores/boardStore.js";
 import { useUiStore } from "../../stores/uiStore.js";
@@ -202,6 +203,7 @@ export default function PropertiesPanel() {
   const style = useUiStore((s) => s.style);
   const setStyle = useUiStore((s) => s.setStyle);
   const [collapsed, setCollapsed] = useState(false);
+  const aiOpen = useAiStore((s) => s.open);
 
   const drawingType = toolElementType(tool);
   const hasSelection = selection.length > 0;
@@ -248,7 +250,11 @@ export default function PropertiesPanel() {
   return (
     <aside
       aria-label="Properties"
-      className="panel absolute inset-x-3 bottom-16 z-20 max-h-[45vh] overflow-y-auto md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-1.5rem)] md:w-60"
+      className={cn(
+        "panel absolute inset-x-3 bottom-16 z-20 max-h-[45vh] overflow-y-auto md:inset-x-auto md:bottom-auto md:top-3 md:max-h-[calc(100%-1.5rem)] md:w-60",
+        // Sits to the left of the AI panel when that is open.
+        aiOpen ? "md:right-[21.5rem]" : "md:right-3"
+      )}
     >
       <button
         type="button"

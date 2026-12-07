@@ -124,6 +124,50 @@ const runLayout = (spec, nodes, edges) => {
   }
 };
 
+// Fill/stroke attributes for a palette colour on an element of `type`.
+export const colorPatch = (type, colorName) => {
+  const colors = PALETTE[colorName];
+  if (!colors) return {};
+  if (type === "sticky") return { fill: STICKY_BY_COLOR[colorName] ?? STICKY_COLORS[0] };
+  if (type === "text") return { fontColor: colorName === "white" ? TEXT_COLOR : colors.stroke };
+  if (type === "line" || type === "arrow" || type === "freehand") return { stroke: colors.stroke };
+  return { fill: colors.fill, stroke: colors.stroke };
+};
+
+// A connector from one box to another, attached at both ends.
+// `source` and `target` are box elements ({ id, type, x, y, width, height }).
+export const connectorElement = ({ id, source, target, label, arrow = true, dashed = false, zIndex }) => {
+  const start = anchorPoint(source, getCenter(getBounds(target)));
+  const end = anchorPoint(target, getCenter(getBounds(source)));
+
+  return {
+    id,
+    type: arrow ? "arrow" : "line",
+    x: round(start.x),
+    y: round(start.y),
+    points: [0, 0, round(end.x - start.x), round(end.y - start.y)],
+    zIndex,
+    stroke: "#52525b",
+    strokeWidth: 2,
+    dash: dashed ? "dashed" : "solid",
+    arrowStart: false,
+    arrowEnd: arrow,
+    sourceId: source.id,
+    targetId: target.id,
+    ...(label ? { text: String(label).slice(0, 200), fontSize: 14, fontColor: TEXT_COLOR } : {}),
+  };
+};
+
+// One node element sized for its label, e.g. when the AI adds a node to an
+// existing diagram. Top-left at (x, y).
+export const buildNode = (spec, { id, x, y, zIndex }) => nodeElement(normalizeNode(spec), { id, x, y, zIndex });
+
+// Width and height a node would get, without creating it.
+export const nodeBox = (spec) => {
+  const node = normalizeNode(spec);
+  return { width: node.width, height: node.height };
+};
+
 const nodeElement = (node, { id, x, y, zIndex }) => {
   const colors = PALETTE[node.color];
   const base = {
@@ -236,28 +280,26 @@ export const buildDiagram = (spec, { createId, center = { x: 0, y: 0 }, zStart =
     if (edge.hidden) continue;
     const source = nodeElements.get(edge.from);
     const target = nodeElements.get(edge.to);
-    const sourceBox = { type: source.node.shape, x: source.x, y: source.y, width: source.node.width, height: source.node.height };
-    const targetBox = { type: target.node.shape, x: target.x, y: target.y, width: target.node.width, height: target.node.height };
-    const start = anchorPoint(sourceBox, getCenter(getBounds(targetBox)));
-    const end = anchorPoint(targetBox, getCenter(getBounds(sourceBox)));
-    const arrow = edge.arrow !== false;
-
-    elements.push({
-      id: createId(),
-      type: arrow ? "arrow" : "line",
-      x: round(start.x),
-      y: round(start.y),
-      points: [0, 0, round(end.x - start.x), round(end.y - start.y)],
-      zIndex: z++,
-      stroke: "#52525b",
-      strokeWidth: 2,
-      dash: edge.dashed ? "dashed" : "solid",
-      arrowStart: false,
-      arrowEnd: arrow,
-      sourceId: idByKey.get(edge.from),
-      targetId: idByKey.get(edge.to),
-      ...(edge.label ? { text: String(edge.label).slice(0, 200), fontSize: 14, fontColor: TEXT_COLOR } : {}),
+    const box = (entry, key) => ({
+      id: idByKey.get(key),
+      type: entry.node.shape,
+      x: entry.x,
+      y: entry.y,
+      width: entry.node.width,
+      height: entry.node.height,
     });
+
+    elements.push(
+      connectorElement({
+        id: createId(),
+        source: box(source, edge.from),
+        target: box(target, edge.to),
+        label: edge.label,
+        arrow: edge.arrow !== false,
+        dashed: Boolean(edge.dashed),
+        zIndex: z++,
+      })
+    );
   }
 
   for (const [key, { node, x, y }] of nodeElements) {

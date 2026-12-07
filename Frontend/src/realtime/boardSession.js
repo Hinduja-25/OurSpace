@@ -7,6 +7,7 @@ import { usePresenceStore } from "../stores/presenceStore.js";
 import { toast } from "../stores/toastStore.js";
 import { throttle } from "../lib/throttle.js";
 import { applyOverlay } from "../canvas/opQueue.js";
+import { discardAiPreview } from "../canvas/ai.js";
 import {
   startSession,
   endSession,
@@ -74,6 +75,8 @@ const leaveEditMode = () => {
   ui.setTool("select");
   ui.setEditingId(null);
   ui.setTemplatesOpen(false);
+  // A pending AI proposal can no longer be applied.
+  discardAiPreview();
 };
 
 // A collaborator's created or updated elements.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { can } from "@shared/permissions.js";
 import { boardsApi } from "../api/endpoints.js";
@@ -16,8 +16,14 @@ import BottomControls from "../components/workspace/BottomControls.jsx";
 import useWorkspaceShortcuts from "../components/workspace/useWorkspaceShortcuts.js";
 import TemplatesDialog from "../components/workspace/TemplatesDialog.jsx";
 import EmptyBoardHint from "../components/workspace/EmptyBoardHint.jsx";
+import AiPreviewBar from "../components/ai/AiPreviewBar.jsx";
 import Button from "../components/ui/Button.jsx";
 import { FullPageSpinner, Logo } from "../components/ui/Brand.jsx";
+import { useAiStore } from "../stores/aiStore.js";
+import { resetAi } from "../canvas/ai.js";
+
+// Loaded the first time someone opens the assistant.
+const AiPanel = lazy(() => import("../components/ai/AiPanel.jsx"));
 
 function BoardMessage({ title, message }) {
   return (
@@ -43,6 +49,7 @@ export default function BoardPage() {
   const role = useBoardStore((s) => s.role);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
+  const aiOpen = useAiStore((s) => s.open);
 
   const editable = can(role, "editElements");
   useWorkspaceShortcuts({ enabled: status === "ready", editable });
@@ -55,6 +62,7 @@ export default function BoardPage() {
     setStatus("loading");
     useBoardStore.getState().reset();
     useUiStore.getState().reset();
+    resetAi();
 
     boardsApi
       .get(boardId)
@@ -73,6 +81,7 @@ export default function BoardPage() {
     return () => {
       cancelled = true;
       closeBoard?.();
+      resetAi();
       useBoardStore.getState().reset();
     };
   }, [boardId, userId]);
@@ -139,6 +148,12 @@ export default function BoardPage() {
         <Toolbar />
         <PropertiesPanel />
         <BottomControls />
+        <AiPreviewBar />
+        {aiOpen && (
+          <Suspense fallback={null}>
+            <AiPanel />
+          </Suspense>
+        )}
       </main>
       {editable && <TemplatesDialog />}
     </div>

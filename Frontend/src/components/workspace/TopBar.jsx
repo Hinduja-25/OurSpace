@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronLeft, CloudOff, Eye, LoaderCircle, RefreshCw, Share2, Users } from "lucide-react";
+import { Check, ChevronLeft, CloudOff, Eye, LoaderCircle, RefreshCw, Share2, Sparkles, Users } from "lucide-react";
 import { can } from "@shared/permissions.js";
 import { useBoardStore } from "../../stores/boardStore.js";
+import { useAiStore } from "../../stores/aiStore.js";
 import { useAuthStore } from "../../stores/authStore.js";
 import { usePresenceStore, uniqueCollaborators } from "../../stores/presenceStore.js";
 import { boardsApi } from "../../api/endpoints.js";
@@ -140,6 +141,8 @@ export default function TopBar() {
   const canEdit = useBoardStore((s) => can(s.role, "editElements"));
   const isOwner = useBoardStore((s) => can(s.role, "invite"));
   const [shareOpen, setShareOpen] = useState(false);
+  const aiOpen = useAiStore((s) => s.open);
+  const toggleAi = useAiStore((s) => s.toggle);
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-2">
@@ -161,6 +164,18 @@ export default function TopBar() {
 
       <div className="ml-auto flex items-center gap-2">
         <Collaborators onClick={() => setShareOpen(true)} />
+        <button
+          type="button"
+          className="icon-btn h-8 w-auto gap-1.5 px-2 text-sm font-medium"
+          data-active={aiOpen}
+          aria-pressed={aiOpen}
+          onClick={toggleAi}
+          title="AI assistant"
+        >
+          <Sparkles className="h-4 w-4" aria-hidden />
+          <span className="hidden sm:inline">AI</span>
+          <span className="sr-only sm:hidden">AI assistant</span>
+        </button>
         <FileMenu />
         {isOwner ? (
           <Button size="sm" variant="accent" onClick={() => setShareOpen(true)}>
