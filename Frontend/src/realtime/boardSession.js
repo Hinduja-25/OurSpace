@@ -6,7 +6,7 @@ import { useAuthStore } from "../stores/authStore.js";
 import { usePresenceStore } from "../stores/presenceStore.js";
 import { toast } from "../stores/toastStore.js";
 import { throttle } from "../lib/throttle.js";
-import { socketUrl } from "./socketUrl.js";
+import { RETRY_CODE, socketOptions, socketUrl } from "./socketUrl.js";
 import { applyOverlay } from "../canvas/opQueue.js";
 import { discardAiPreview } from "../canvas/ai.js";
 import {
@@ -234,6 +234,9 @@ const registerHandlers = (socket, { boardId, userId }) => {
     if (SESSION_CODES.has(code)) {
       socket.disconnect();
       expireSession(code);
+    } else if (code === RETRY_CODE) {
+      // Refused before connecting, so Socket.IO will not retry by itself.
+      setTimeout(() => isCurrent(socket) && !socket.active && socket.connect(), 3000);
     }
     // Otherwise Socket.IO keeps retrying with backoff.
   });
@@ -277,7 +280,7 @@ const registerHandlers = (socket, { boardId, userId }) => {
  * Returns a function that closes everything.
  */
 export const openBoard = ({ boardId, userId }) => {
-  const socket = io(socketUrl(), { withCredentials: true, autoConnect: false });
+  const socket = io(socketUrl(), socketOptions({ autoConnect: false }));
 
   const emitCursor = throttle((payload) => {
     if (socket.connected) socket.volatile.emit("cursor:move", payload);

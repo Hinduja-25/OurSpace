@@ -1,5 +1,5 @@
 import express from "express";
-import { registerUser, loginUser, logoutUser, getCurrentUser } from "../controllers/authController.js";
+import { registerUser, loginUser, logoutUser, getCurrentUser, createSocketTicket } from "../controllers/authController.js";
 import { protect } from "../middlewares/authMiddleware.js";
 import { authLimiter } from "../middlewares/rateLimits.js";
 import { validate } from "../middlewares/validate.js";
@@ -11,5 +11,6 @@ router.post("/register", authLimiter, validate({ body: registerSchema }), regist
 router.post("/login", authLimiter, validate({ body: loginSchema }), loginUser);
 router.post("/logout", logoutUser);
 router.get("/me", protect, getCurrentUser);
+router.post("/socket-ticket", protect, createSocketTicket);
 
 export default router;

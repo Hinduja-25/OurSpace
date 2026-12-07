@@ -7,6 +7,8 @@ export const authApi = {
   login: (body) => data(api.post("/auth/login", body, { skipAuthRedirect: true })),
   register: (body) => data(api.post("/auth/register", body, { skipAuthRedirect: true })),
   logout: () => data(api.post("/auth/logout")),
+  // For connecting Socket.IO to the API's own origin (see realtime/socketUrl.js).
+  socketTicket: () => data(api.post("/auth/socket-ticket")),
 };
 
 export const boardsApi = {

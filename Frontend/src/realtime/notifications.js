@@ -3,7 +3,7 @@ import { describeNotification } from "@shared/notifications.js";
 import { useAuthStore } from "../stores/authStore.js";
 import { useNotificationStore } from "../stores/notificationStore.js";
 import { toast } from "../stores/toastStore.js";
-import { socketUrl } from "./socketUrl.js";
+import { RETRY_CODE, socketOptions, socketUrl } from "./socketUrl.js";
 
 // The signed-in user's live notification feed. One connection per tab,
 // opened at sign-in and closed at sign-out, independent of any board. It
@@ -31,7 +31,7 @@ export const connectNotifications = () => {
   if (socket) return;
 
   const base = socketUrl() ?? "";
-  const current = io(`${base}${NAMESPACE}`, { withCredentials: true });
+  const current = io(`${base}${NAMESPACE}`, socketOptions());
   socket = current;
 
   const on = (event, handler) =>
@@ -42,7 +42,9 @@ export const connectNotifications = () => {
   on("connect", () => store().load());
 
   on("connect_error", (error) => {
-    if (SESSION_CODES.has(error?.data?.code)) endSession(error.data.code);
+    const code = error?.data?.code;
+    if (SESSION_CODES.has(code)) endSession(code);
+    else if (code === RETRY_CODE) setTimeout(() => socket === current && !current.active && current.connect(), 3000);
     // Otherwise Socket.IO keeps retrying with backoff.
   });
 

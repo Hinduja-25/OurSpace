@@ -8,9 +8,18 @@ export const signToken = (userId) =>
     expiresIn: env.JWT_EXPIRES_IN,
   });
 
-// Returns the user ID from a token, or throws a 401 AppError.
-// Shared by the REST middleware and the Socket.IO handshake.
-export const verifyToken = (token) => {
+// Short-lived token for opening a Socket.IO connection to another origin
+// (e.g. frontend on Vercel, backend on Render), where the session cookie is
+// not sent. It is valid only for sockets, never for REST requests.
+const SOCKET_TICKET = "socket";
+export const SOCKET_TICKET_TTL_SECONDS = 60;
+
+export const signSocketTicket = (userId, sessionExpiresAt) =>
+  jwt.sign({ id: userId.toString(), use: SOCKET_TICKET, sessionExp: sessionExpiresAt }, env.JWT_SECRET, {
+    expiresIn: SOCKET_TICKET_TTL_SECONDS,
+  });
+
+const decodeVerified = (token) => {
   let decoded;
 
   try {
@@ -26,7 +35,25 @@ export const verifyToken = (token) => {
     throw unauthorized("Invalid token", "INVALID_TOKEN");
   }
 
+  return decoded;
+};
+
+// Returns the user ID from a session token, or throws a 401 AppError.
+export const verifyToken = (token) => {
+  const decoded = decodeVerified(token);
+  if (decoded.use === SOCKET_TICKET) throw unauthorized("Invalid token", "INVALID_TOKEN");
   return decoded.id;
+};
+
+/**
+ * For the Socket.IO handshake: accepts a session token or a socket ticket.
+ * Returns the user ID and when the underlying session ends, so a connection
+ * opened with a 60-second ticket still lives as long as the session.
+ */
+export const verifySocketCredential = (token) => {
+  const decoded = decodeVerified(token);
+  const sessionExp = decoded.use === SOCKET_TICKET ? decoded.sessionExp : decoded.exp;
+  return { userId: decoded.id, expiresAt: (Number(sessionExp) || 0) * 1000 };
 };
 
 const baseCookieOptions = () => ({

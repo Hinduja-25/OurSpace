@@ -1,7 +1,15 @@
 import bcrypt from "bcryptjs";
 import User, { serializeUser } from "../models/user.js";
 import { env } from "../config/env.js";
-import { signToken, setAuthCookie, clearAuthCookie } from "../utils/token.js";
+import jwt from "jsonwebtoken";
+import {
+  signToken,
+  setAuthCookie,
+  clearAuthCookie,
+  extractToken,
+  signSocketTicket,
+  SOCKET_TICKET_TTL_SECONDS,
+} from "../utils/token.js";
 import { conflict, unauthorized } from "../utils/AppError.js";
 
 const BCRYPT_ROUNDS = 12;
@@ -69,4 +77,17 @@ export const logoutUser = (_req, res) => {
 // GET /api/auth/me
 export const getCurrentUser = (req, res) => {
   res.status(200).json({ success: true, user: req.user });
+};
+
+// POST /api/auth/socket-ticket — a 60-second token for opening a Socket.IO
+// connection to the API's own origin when the app is served from another
+// one (the session cookie only reaches the API through the app's /api proxy).
+export const createSocketTicket = (req, res) => {
+  const sessionExp = jwt.decode(extractToken(req))?.exp;
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({
+    success: true,
+    token: signSocketTicket(req.user.id, sessionExp),
+    expiresIn: SOCKET_TICKET_TTL_SECONDS,
+  });
 };

@@ -22,6 +22,11 @@ const envSchema = z.object({
 
   COOKIE_NAME: z.string().default("wb_token"),
 
+  // Reverse proxies in front of the app in production, used to find the
+  // visitor's IP for rate limits. 1 for Render or Railway alone; 2 when the
+  // frontend host (e.g. Vercel) also proxies /api to this server.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+
   // Folder of the built frontend to serve. Defaults to ../Frontend/dist in
   // production; "none" turns it off (e.g. when the frontend is hosted elsewhere).
   CLIENT_DIST: z.string().optional(),

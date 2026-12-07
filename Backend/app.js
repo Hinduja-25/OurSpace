@@ -43,8 +43,9 @@ export const createApp = () => {
   const app = express();
 
   if (env.isProduction) {
-    // Behind one reverse proxy (Render, Railway, Nginx): trust its X-Forwarded-* headers.
-    app.set("trust proxy", 1);
+    // Behind reverse proxies (Render, Railway, Nginx, and Vercel when it
+    // proxies /api): trust that many hops of X-Forwarded-* headers.
+    app.set("trust proxy", env.TRUST_PROXY);
   }
 
   app.use(helmet());
